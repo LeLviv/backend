@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ua.garage.lelviv.common.exception.ProblemDetailFactory;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(basePackages = "ua.garage.lelviv.weather")
+@RestControllerAdvice
 @RequiredArgsConstructor
 public class WeatherExceptionHandler {
 
