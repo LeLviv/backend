@@ -28,6 +28,12 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 app:
+  vehicle:
+    provider:
+      base-url: "http://track.ua-gis.com/gtfs/lviv/vehicle_position"
+      connect-timeout: 2s
+      read-timeout: 3s
+
   exception:
     base-errors-url: ${BASE_ERRORS_URL:https://lelviv.pp.ua/errors}
 
