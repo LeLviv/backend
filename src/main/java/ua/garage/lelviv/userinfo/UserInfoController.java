@@ -34,7 +34,8 @@ public class UserInfoController {
     }
 
     @PutMapping(value = "/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<PhotoUrlResponse> uploadPhoto(@RequestParam("photo") MultipartFile photo, Principal principal) {
+    public ResponseEntity<PhotoUrlResponse> uploadPhoto(
+            @RequestParam("photo") MultipartFile photo, Principal principal) {
         String email = principal.getName();
         return ResponseEntity.ok(new PhotoUrlResponse(service.savePhoto(email, photo)));
     }

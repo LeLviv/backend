@@ -12,11 +12,13 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "app.storage")
 public record StorageProperties(
         @DefaultValue("local") String type,
+
         @NotNull(message = "presignedUrlTtl must not be null")
         @DurationMin(seconds = 1, message = "presignedUrlTtl must be at least 1 second")
         @DurationMax(days = 7, message = "presignedUrlTtl must not exceed 7 days")
         @DefaultValue("15m")
         Duration presignedUrlTtl,
+
         @DefaultValue Folders folders) {
     public record Folders(
             @DefaultValue("events") String events,
