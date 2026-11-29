@@ -17,6 +17,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Slf4j
 @Configuration
@@ -55,6 +56,34 @@ public class S3ClientConfig {
         log.info("Initializing S3Client with DefaultCredentialsProvider for region: {}", properties.region());
 
         return baseBuilder(properties)
+                .credentialsProvider(DefaultCredentialsProvider.create())
+                .build();
+    }
+
+    @Bean(destroyMethod = "close")
+    @Profile("local")
+    @ConditionalOnProperty(prefix = "app.storage.s3.local", name = "endpoint")
+    public S3Presigner localS3Presigner(S3Properties properties) {
+        S3Properties.Local local = properties.local();
+        log.info("Initializing local S3Presigner for endpoint: {}", local.endpoint());
+
+        return S3Presigner.builder()
+                .region(Region.of(properties.region()))
+                .endpointOverride(URI.create(local.endpoint()))
+                .serviceConfiguration(
+                        S3Configuration.builder().pathStyleAccessEnabled(true).build())
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(local.accessKey(), local.secretKey())))
+                .build();
+    }
+
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(S3Presigner.class)
+    public S3Presigner defaultCredentialsProviderS3Presigner(S3Properties properties) {
+        log.info("Initializing S3Presigner with DefaultCredentialsProvider for region: {}", properties.region());
+
+        return S3Presigner.builder()
+                .region(Region.of(properties.region()))
                 .credentialsProvider(DefaultCredentialsProvider.create())
                 .build();
     }

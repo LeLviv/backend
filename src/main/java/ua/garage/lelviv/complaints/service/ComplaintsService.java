@@ -68,7 +68,7 @@ public class ComplaintsService {
                 .id(entity.getId())
                 .author(entity.getAuthor())
                 .problem(entity.getProblem())
-                .photoPath(fileUploadService.getFileUrl(entity.getPhotoPath()))
+                .photoPath(fileUploadService.getPresignedUrl(entity.getPhotoPath(), storageProperties.presignedUrlTtl()))
                 .latitude(entity.getLatitude())
                 .longitude(entity.getLongitude())
                 .createdAt(entity.getCreatedAt())

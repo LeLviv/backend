@@ -2,6 +2,7 @@ package ua.garage.lelviv.storage;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +14,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import ua.garage.lelviv.complaints.exception.FileStorageException;
 import ua.garage.lelviv.storage.config.S3Properties;
 
@@ -24,6 +27,7 @@ public class S3FileUploadService implements FileUploadService {
 
     private final FileUploadValidator validator;
     private final S3Client s3Client;
+    private final S3Presigner s3Presigner;
     private final S3Properties s3Properties;
 
     @Override
@@ -77,5 +81,22 @@ public class S3FileUploadService implements FileUploadService {
                 ? publicUrlPrefix.substring(0, publicUrlPrefix.length() - 1)
                 : publicUrlPrefix;
         return prefix + "/" + storageKey;
+    }
+
+    @Override
+    public String getPresignedUrl(String storageKey, Duration duration) {
+        if (storageKey == null || storageKey.isBlank()) {
+            return null;
+        }
+        try {
+            GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+                    .signatureDuration(duration)
+                    .getObjectRequest(r -> r.bucket(s3Properties.bucket()).key(storageKey))
+                    .build();
+
+            return s3Presigner.presignGetObject(presignRequest).url().toString();
+        } catch (S3Exception e) {
+            throw new FileStorageException("Error generating presigned URL for S3 object: " + e.getMessage());
+        }
     }
 }
