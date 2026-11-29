@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
@@ -95,7 +96,7 @@ public class S3FileUploadService implements FileUploadService {
                     .build();
 
             return s3Presigner.presignGetObject(presignRequest).url().toString();
-        } catch (S3Exception e) {
+        } catch (S3Exception | SdkClientException e) {
             throw new FileStorageException("Error generating presigned URL for S3 object: " + e.getMessage());
         }
     }
