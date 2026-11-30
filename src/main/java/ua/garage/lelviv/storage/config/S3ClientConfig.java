@@ -65,11 +65,11 @@ public class S3ClientConfig {
     @ConditionalOnProperty(prefix = "app.storage.s3.local", name = "endpoint")
     public S3Presigner localS3Presigner(S3Properties properties) {
         S3Properties.Local local = properties.local();
-        log.info("Initializing local S3Presigner for endpoint: {}", local.endpoint());
+        log.info("Initializing local S3Presigner for endpoint: {}", local.presignedEndpoint());
 
         return S3Presigner.builder()
                 .region(Region.of(properties.region()))
-                .endpointOverride(URI.create(local.endpoint()))
+                .endpointOverride(URI.create(local.presignedEndpoint()))
                 .serviceConfiguration(
                         S3Configuration.builder().pathStyleAccessEnabled(true).build())
                 .credentialsProvider(StaticCredentialsProvider.create(
