@@ -1,5 +1,6 @@
 package ua.garage.lelviv.storage;
 
+import java.time.Duration;
 import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -15,4 +16,6 @@ public interface FileUploadService {
     void deleteFile(String storageKey);
 
     String getFileUrl(String storageKey);
+
+    String getPresignedUrl(String storageKey, Duration duration);
 }

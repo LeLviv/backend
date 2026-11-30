@@ -43,3 +43,6 @@ out/
 
 ### Common secrets ###
 *firebase*
+
+### Filesystem Storage ###
+uploads/

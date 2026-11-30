@@ -126,6 +126,8 @@ app:
 
   storage:
     type: ${STORAGE_TYPE:s3}
+    presigned-url-ttl: ${STORAGE_PRESIGNED_URL_TTL:15m}
     folders:
       events: events
       complaints: complaints
+      users: users

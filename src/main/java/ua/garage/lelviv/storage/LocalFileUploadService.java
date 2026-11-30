@@ -3,6 +3,7 @@ package ua.garage.lelviv.storage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.*;
+import java.time.Duration;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -79,5 +80,10 @@ public class LocalFileUploadService implements FileUploadService {
         String prefix =
                 publicPrefix.endsWith("/") ? publicPrefix.substring(0, publicPrefix.length() - 1) : publicPrefix;
         return prefix + "/" + storageKey;
+    }
+
+    @Override
+    public String getPresignedUrl(String storageKey, Duration duration) {
+        return getFileUrl(storageKey);
     }
 }

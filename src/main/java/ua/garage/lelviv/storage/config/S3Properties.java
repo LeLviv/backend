@@ -31,5 +31,9 @@ public record S3Properties(
             String secretKey,
 
             @NotBlank(message = "endpoint is required for local S3") @URL(message = "endpoint must be a valid URL")
-            String endpoint) {}
+            String endpoint,
+
+            @NotBlank(message = "Presigned endpoint is required for local S3")
+            @URL(message = "Presigned endpoint must be a valid URL")
+            String presignedEndpoint) {}
 }
