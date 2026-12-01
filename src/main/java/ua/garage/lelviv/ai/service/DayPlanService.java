@@ -1,8 +1,12 @@
 package ua.garage.lelviv.ai.service;
 
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import ua.garage.lelviv.ai.entity.ChatRequest;
 import ua.garage.lelviv.ai.entity.ChatResponse;
 import ua.garage.lelviv.ai.entity.DayPlanRequest;
 import ua.garage.lelviv.ai.entity.DayPlanResponse;
@@ -10,12 +14,6 @@ import ua.garage.lelviv.events.EventService;
 import ua.garage.lelviv.events.entities.EventResponse;
 import ua.garage.lelviv.weather.WeatherService;
 import ua.garage.lelviv.weather.entity.WeatherHourlyDto;
-
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -36,7 +34,8 @@ public class DayPlanService {
 
         LocalDateTime from = dayPlanRequest.time().truncatedTo(ChronoUnit.HOURS);
         LocalDateTime to = dayPlanRequest.time().toLocalDate().atTime(LocalTime.MAX);
-        List<EventResponse> events = eventService.getEvents(null, from, to, false, false, 0, 20).getContent();
+        List<EventResponse> events =
+                eventService.getEvents(null, from, to, false, false, 0, 20).getContent();
         return buildPrompt(dayPlanRequest, forecast, events);
     }
 
@@ -70,10 +69,20 @@ public class DayPlanService {
         } else {
             for (EventResponse event : events) {
                 sb.append("{\n");
-                sb.append("- Title: ").append(event.title()).append("\n")
-                        .append(" | Time: from ").append(event.eventStart().format(TIME_FORMATTER)).append(" to ").append(event.eventEnd()).append("\n")
-                        .append(" | Location: ").append(event.location() != null ? event.location() : "Lviv").append("\n")
-                        .append(" | Price: ").append(event.price() > 0 ? event.price() + " UAH" : "free").append("\n");
+                sb.append("- Title: ")
+                        .append(event.title())
+                        .append("\n")
+                        .append(" | Time: from ")
+                        .append(event.eventStart().format(TIME_FORMATTER))
+                        .append(" to ")
+                        .append(event.eventEnd())
+                        .append("\n")
+                        .append(" | Location: ")
+                        .append(event.location() != null ? event.location() : "Lviv")
+                        .append("\n")
+                        .append(" | Price: ")
+                        .append(event.price() > 0 ? event.price() + " UAH" : "free")
+                        .append("\n");
                 if (event.host() != null && !event.host().isBlank()) {
                     sb.append(" | Host: ").append(event.host()).append("\n");
                 }

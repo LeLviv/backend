@@ -22,8 +22,7 @@ public class GeminiClient implements AiClient {
             Interaction interaction = client.interactions
                     .create(CreateInteractionRequestBody.of(params))
                     .interaction()
-                    .orElseThrow()
-                    ;
+                    .orElseThrow();
 
             return new ChatResponse(interaction.outputText().orElse(""));
         } catch (Exception ex) {

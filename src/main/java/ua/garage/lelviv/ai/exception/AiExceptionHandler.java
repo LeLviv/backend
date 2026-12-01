@@ -18,6 +18,7 @@ public class AiExceptionHandler {
 
     @ExceptionHandler(AiServiceUnavailableException.class)
     public ProblemDetail handleAiServiceUnavailableException(AiServiceUnavailableException ex) {
-        return problemDetailFactory.create(HttpStatus.SERVICE_UNAVAILABLE, "AI Service Unavailable", "/ai-unavailable", ex.getMessage());
+        return problemDetailFactory.create(
+                HttpStatus.SERVICE_UNAVAILABLE, "AI Service Unavailable", "/ai-unavailable", ex.getMessage());
     }
 }

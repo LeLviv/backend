@@ -21,6 +21,7 @@ public class AiClientConfig {
     public Client client(AiBaseProperties properties) {
         return Client.builder()
                 .httpOptions(HttpOptions.builder().timeout(properties.timeout()).build())
-                .apiKey(properties.geminiApiKey()).build();
+                .apiKey(properties.geminiApiKey())
+                .build();
     }
 }
