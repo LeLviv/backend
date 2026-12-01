@@ -75,7 +75,7 @@ public class DayPlanService {
                         .append(" | Time: from ")
                         .append(event.eventStart().format(TIME_FORMATTER))
                         .append(" to ")
-                        .append(event.eventEnd())
+                        .append(event.eventEnd().format(TIME_FORMATTER))
                         .append("\n")
                         .append(" | Location: ")
                         .append(event.location() != null ? event.location() : "Lviv")
