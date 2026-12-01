@@ -19,19 +19,19 @@ public class WeatherController {
 
     @GetMapping("/hourly")
     public ResponseEntity<WeatherHourlyDto> getWeatherHourly(
-            @RequestParam @NotBlank(message = "Регіон обов'язковий") String region) {
+            @RequestParam(required = false) String region) {
         return ResponseEntity.ok(service.getWeatherHourly(region));
     }
 
     @GetMapping("/weekly")
     public ResponseEntity<WeatherWeeklyDto> getWeatherWeekly(
-            @RequestParam @NotBlank(message = "Регіон обов'язковий") String region) {
+            @RequestParam(required = false) String region) {
         return ResponseEntity.ok(service.getWeatherWeekly(region));
     }
 
     @GetMapping("/daily")
     public ResponseEntity<WeatherDailyDto> getWeatherDaily(
-            @RequestParam @NotBlank(message = "Регіон обов'язковий") String region) {
+            @RequestParam(required = false) String region) {
         return ResponseEntity.ok(service.getWeatherDaily(region));
     }
 }
