@@ -21,7 +21,7 @@ public class AiController {
 
     @PostMapping("/chat")
     public ResponseEntity<ChatResponse> ask(@Valid @RequestBody ChatRequest request) {
-        return ResponseEntity.ok(aiService.ask(request));
+        return ResponseEntity.ok(aiService.ask(request.query()));
     }
 
     @PostMapping("/plan")

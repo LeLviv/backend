@@ -6,4 +6,4 @@ import org.springframework.validation.annotation.Validated;
 
 @ConfigurationProperties("app.ai")
 @Validated
-public record AiBaseProperties(@NotBlank String geminiApiKey) {}
+public record AiBaseProperties(@NotBlank String geminiApiKey, Integer timeout) {}

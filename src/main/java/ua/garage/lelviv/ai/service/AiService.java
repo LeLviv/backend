@@ -12,7 +12,7 @@ public class AiService {
 
     private final AiClient aiClient;
 
-    public ChatResponse ask(ChatRequest request) {
-        return aiClient.ask(request.query());
+    public ChatResponse ask(String request) {
+        return aiClient.ask(request);
     }
 }

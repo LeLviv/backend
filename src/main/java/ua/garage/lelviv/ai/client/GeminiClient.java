@@ -5,6 +5,7 @@ import com.google.genai.gaos.models.interactions.*;
 import com.google.genai.gaos.models.operations.CreateInteractionRequestBody;
 import lombok.RequiredArgsConstructor;
 import ua.garage.lelviv.ai.entity.ChatResponse;
+import ua.garage.lelviv.ai.exception.AiServiceUnavailableException;
 
 @RequiredArgsConstructor
 public class GeminiClient implements AiClient {
@@ -12,15 +13,21 @@ public class GeminiClient implements AiClient {
     private final Client client;
 
     public ChatResponse ask(String query) {
-        CreateModelInteraction params = CreateModelInteraction.builder()
-                .model(Model.GEMINI35_FLASH_LITE)
-                .input(InteractionsInput.of(query))
-                .build();
+        try {
+            CreateModelInteraction params = CreateModelInteraction.builder()
+                    .model(Model.GEMINI35_FLASH_LITE)
+                    .input(InteractionsInput.of(query))
+                    .build();
 
-        Interaction interaction = client.interactions
-                .create(CreateInteractionRequestBody.of(params))
-                .interaction()
-                .orElseThrow();
-        return new ChatResponse(interaction.outputText().orElse(""));
+            Interaction interaction = client.interactions
+                    .create(CreateInteractionRequestBody.of(params))
+                    .interaction()
+                    .orElseThrow()
+                    ;
+
+            return new ChatResponse(interaction.outputText().orElse(""));
+        } catch (Exception ex) {
+            throw new AiServiceUnavailableException();
+        }
     }
 }
