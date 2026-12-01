@@ -28,7 +28,7 @@ public class GeminiClient implements AiClient {
 
             return new ChatResponse(interaction.outputText().orElse(""));
         } catch (Exception ex) {
-            log.error(ex.getMessage());
+            log.error("Failed to get response from Gemini interactions API", ex);
             throw new AiServiceUnavailableException();
         }
     }
