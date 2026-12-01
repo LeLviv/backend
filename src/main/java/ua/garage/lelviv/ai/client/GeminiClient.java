@@ -4,9 +4,11 @@ import com.google.genai.Client;
 import com.google.genai.gaos.models.interactions.*;
 import com.google.genai.gaos.models.operations.CreateInteractionRequestBody;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import ua.garage.lelviv.ai.entity.ChatResponse;
 import ua.garage.lelviv.ai.exception.AiServiceUnavailableException;
 
+@Slf4j
 @RequiredArgsConstructor
 public class GeminiClient implements AiClient {
 
@@ -26,6 +28,7 @@ public class GeminiClient implements AiClient {
 
             return new ChatResponse(interaction.outputText().orElse(""));
         } catch (Exception ex) {
+            log.error(ex.getMessage());
             throw new AiServiceUnavailableException();
         }
     }
