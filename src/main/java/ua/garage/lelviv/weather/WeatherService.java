@@ -2,6 +2,7 @@ package ua.garage.lelviv.weather;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import ua.garage.lelviv.weather.config.WeatherBaseProperties;
 import ua.garage.lelviv.weather.entity.*;
 import ua.garage.lelviv.weather.exception.RegionNotFoundException;
 
@@ -10,8 +11,12 @@ import ua.garage.lelviv.weather.exception.RegionNotFoundException;
 public class WeatherService {
     private final WeatherClientService weatherClientService;
     private final RegionMap regionMap;
+    private final WeatherBaseProperties properties;
 
     public WeatherHourlyDto getWeatherHourly(String region) {
+        if (region == null) {
+            region = properties.defaultRegion();
+        }
         region = region.toLowerCase();
         Coordinates coordinates = regionMap.region().get(region);
         if (coordinates == null) {
@@ -22,6 +27,9 @@ public class WeatherService {
     }
 
     public WeatherWeeklyDto getWeatherWeekly(String region) {
+        if (region == null) {
+            region = properties.defaultRegion();
+        }
         region = region.toLowerCase();
         Coordinates coordinates = regionMap.region().get(region);
         if (coordinates == null) {
@@ -32,6 +40,9 @@ public class WeatherService {
     }
 
     public WeatherDailyDto getWeatherDaily(String region) {
+        if (region == null) {
+            region = properties.defaultRegion();
+        }
         region = region.toLowerCase();
         Coordinates coordinates = regionMap.region().get(region);
         if (coordinates == null) {

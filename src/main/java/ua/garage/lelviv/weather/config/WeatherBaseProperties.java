@@ -7,4 +7,5 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "app.weather")
 public record WeatherBaseProperties(
-        @DefaultValue("Europe/Kyiv") String defaultTimezone) {}
+        @DefaultValue("Europe/Kyiv") String defaultTimezone,
+        @DefaultValue("Lviv") String defaultRegion) {}
