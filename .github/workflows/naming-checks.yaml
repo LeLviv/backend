@@ -1,0 +1,36 @@
+name: Branch and PR Title Naming Checks
+
+on:
+  pull_request:
+    branches: ["main", "develop"]
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  naming-checks:
+    name: Validate branch name and PR title
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .githooks
+            .github/scripts
+
+      - name: Check naming and comment PR
+        uses: actions/github-script@v7
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        with:
+          script: |
+            const script = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/naming-checks.js`);
+            await script({ github, context, core, exec });

@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+    echo "Usage: commit-msg <commit-msg-file|->" >&2
+    exit 1
+fi
+
+if [[ "$1" != "-" ]]; then
+    if [[ ! -f "$1" ]]; then
+        echo "ERROR: File not found: $1" >&2
+        exit 1
+    fi
+    exec < "$1"
+fi
+
+cut_line="# ------------------------ >8 ------------------------"
+max_line_length=100
+
+lines=()
+while IFS= read -r line || [[ -n "$line" ]]; do
+    # Strip trailing CR in case editor saved CRLF on Windows
+    line="${line%$'\r'}"
+    if [[ "$line" == "$cut_line"* ]]; then
+        break
+    fi
+    if [[ "$line" == \#* ]]; then
+        continue
+    fi
+    lines+=("$line")
+done
+
+# Trim trailing empty lines
+while [[ ${#lines[@]} -gt 0 && -z "${lines[${#lines[@]}-1]// /}" ]]; do
+    unset 'lines[${#lines[@]}-1]'
+done
+
+if [[ ${#lines[@]} -eq 0 || -z "${lines[0]// /}" ]]; then
+    echo "ERROR: Commit message cannot be empty." >&2
+    exit 1
+fi
+
+header="${lines[0]}"
+
+# Allow automatic Git merge/revert/fixup/squash commits
+special_pattern='^(Merge |Revert |fixup!|squash!)'
+if [[ "$header" =~ $special_pattern ]]; then
+    exit 0
+fi
+
+errors=()
+
+header_pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|style|test)(\([a-z][a-z0-9-]*\))?!?: [^[:space:]A-Z].* \[[A-Z]+-[0-9]+\]$'
+if ! [[ "$header" =~ $header_pattern ]]; then
+    errors+=("Invalid header. Expected: <type>(<scope>): <subject> [TICKET-ID]")
+else
+    # Ensure subject (before ' [TICKET-ID]') does not end with '.'
+    subject_no_dot_pattern='\. \[[A-Z]+-[0-9]+\]$'
+    if [[ "$header" =~ $subject_no_dot_pattern ]]; then
+        errors+=("Subject must not end with '.'")
+    fi
+fi
+
+for idx in "${!lines[@]}"; do
+    line="${lines[$idx]}"
+    if [[ ${#line} -gt $max_line_length ]]; then
+        line_num=$((idx + 1))
+        errors+=("Line $line_num exceeds $max_line_length characters (${#line} chars).")
+    fi
+done
+
+if [[ ${#errors[@]} -eq 0 ]]; then
+    exit 0
+fi
+
+echo "ERROR: Invalid commit message:" >&2
+for err in "${errors[@]}"; do
+    echo "  - $err" >&2
+done
+echo "Guide: https://github.com/LeLviv/.github/wiki/Fixing-Naming-Errors#commit-messages" >&2
+exit 1
