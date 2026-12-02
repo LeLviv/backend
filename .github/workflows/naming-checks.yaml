@@ -1,4 +1,4 @@
-name: Branch and Commit Naming Checks
+name: Branch and PR Title Naming Checks
 
 on:
   pull_request:
@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   naming-checks:
-    name: Validate branch name, PR title, and commits
+    name: Validate branch name and PR title
     runs-on: ubuntu-latest
 
     permissions:
@@ -21,7 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           sparse-checkout: |
             .githooks
             .github/scripts
@@ -31,8 +30,6 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         with:
           script: |
             const script = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/naming-checks.js`);
