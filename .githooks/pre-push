@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$script_dir/check-branch.sh"
+
+repo_root="$(git rev-parse --show-toplevel)"
+"$repo_root/gradlew" -p "$repo_root" spotlessCheck checkstyleMain

@@ -151,3 +151,15 @@ tasks.named('bootBuildImage') {
 			"paketobuildpacks/java"
 	]
 }
+
+tasks.register('installGitHooks', Exec) {
+	description = 'Configure Git to use hooks from .githooks'
+	group = 'git'
+	onlyIf { file('.git').exists() }
+	commandLine 'git', 'config', 'core.hooksPath', '.githooks'
+	ignoreExitValue = true
+}
+
+tasks.named('compileJava') {
+	dependsOn 'installGitHooks'
+}
