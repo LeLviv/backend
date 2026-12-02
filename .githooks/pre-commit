@@ -2,4 +2,15 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$script_dir/check-branch.sh"
+"$script_dir/check-branch.sh"
+
+if command -v betterleaks >/dev/null 2>&1; then
+    repo_root="$(git rev-parse --show-toplevel)"
+    if [[ -f "$repo_root/.betterleaks.toml" ]]; then
+        betterleaks git --pre-commit --staged --redact --no-banner -l warn -v --config "$repo_root/.betterleaks.toml" "$repo_root"
+    else
+        betterleaks git --pre-commit --staged --redact --no-banner -l warn -v "$repo_root"
+    fi
+else
+    echo "NOTE: 'betterleaks' not found; skipping local secret scan (https://github.com/betterleaks/betterleaks)." >&2
+fi
