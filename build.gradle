@@ -155,7 +155,12 @@ tasks.named('bootBuildImage') {
 tasks.register('installGitHooks', Exec) {
 	description = 'Configure Git to use hooks from .githooks'
 	group = 'git'
-	onlyIf { file('.git').exists() }
+	def hasGit = file('.git').exists()
+	def hooksPathProvider = providers.exec {
+		commandLine 'git', 'config', '--get', 'core.hooksPath'
+		ignoreExitValue = true
+	}.standardOutput.asText.map { it.trim() }
+	onlyIf { hasGit && hooksPathProvider.get() != '.githooks' }
 	commandLine 'git', 'config', 'core.hooksPath', '.githooks'
 	ignoreExitValue = true
 }
