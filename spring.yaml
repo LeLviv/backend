@@ -63,7 +63,7 @@ services:
       - "${ADMIN_WEB_HOST:-127.0.0.1}:${ADMIN_WEB_PORT:-3000}:3000"
     networks:
       - db
-#    network_mode: host
+    #    network_mode: host
     restart: unless-stopped
 
 volumes:
