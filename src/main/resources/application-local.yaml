@@ -55,6 +55,11 @@ app:
   security:
     jwt:
       secret-key: ${JWT_SECRET_KEY:ChangeThisJwtSecretKeyToAStrongRandomValue01}
+
+    public-endpoints:
+      - "/swagger-ui/**"
+      - "/actuator/**"
+      - "/v3/api-docs/**"
   storage:
     local:
       base-dir: ${LOCAL_BASE_DIR:uploads}
