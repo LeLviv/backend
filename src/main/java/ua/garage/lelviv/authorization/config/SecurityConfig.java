@@ -1,6 +1,7 @@
 package ua.garage.lelviv.authorization.config;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -17,6 +18,7 @@ import ua.garage.lelviv.authorization.exception.security.CustomAuthEntryPoint;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@EnableConfigurationProperties(PublicEndpointsProperties.class)
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -24,12 +26,17 @@ public class SecurityConfig {
     private final AuthenticationProvider authenticationProvider;
     private final CustomAuthEntryPoint authEntryPoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;
+    private final PublicEndpointsProperties publicEndpointsProperties;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        String[] publicEndpoints = publicEndpointsProperties.publicEndpoints().toArray(String[]::new);
+
         http.csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(
                         auth -> auth.requestMatchers("/api/v1/auth/**", "/api/v1/air-raid/**", "/api/v1/events/**")
+                                .permitAll()
+                                .requestMatchers(publicEndpoints)
                                 .permitAll()
                                 .anyRequest()
                                 .authenticated())
