@@ -26,17 +26,3 @@ services:
       - db
     restart: unless-stopped
     stop_grace_period: 35s
-  admin-web:
-    image: "${ADMIN_WEB_IMAGE:-ghcr.io/lelviv/admin-web:${ADMIN_TAG:-develop}}"
-    environment:
-      NODE_ENV: production
-      HOSTNAME: 0.0.0.0
-      PORT: 3000
-      BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
-    ports:
-      - "${ADMIN_WEB_HOST:-127.0.0.1}:${ADMIN_WEB_PORT:-3000}:3000"
-    depends_on:
-      - backend
-    networks:
-      - db
-    restart: unless-stopped
