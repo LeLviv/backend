@@ -136,3 +136,9 @@ app:
       events: events
       complaints: complaints
       users: users
+
+resilience4j:
+  circuitbreaker:
+    circuitBreakerAspectOrder: 1
+  retry:
+    retryAspectOrder: 2
