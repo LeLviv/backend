@@ -23,7 +23,7 @@ import ua.garage.lelviv.outages.service.LoeLocationService;
 public class OutageLocationsController {
 
     private static final CacheControl LOCATIONS_CACHE_CONTROL =
-            CacheControl.maxAge(Duration.ofHours(12)).cachePublic();
+            CacheControl.maxAge(Duration.ofHours(12)).cachePrivate();
 
     private final LoeLocationService locationService;
 

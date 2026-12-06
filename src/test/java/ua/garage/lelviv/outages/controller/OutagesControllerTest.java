@@ -62,7 +62,7 @@ class OutagesControllerTest {
 
         mockMvc.perform(get("/api/v1/outages"))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=60, public"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=60, private"))
                 .andExpect(jsonPath("$.today.groups.length()").value(2))
                 .andExpect(jsonPath("$.today.groups[0].group").value("1.1"))
                 .andExpect(jsonPath("$.tomorrow").doesNotExist());
@@ -84,7 +84,7 @@ class OutagesControllerTest {
 
         mockMvc.perform(get("/api/v1/outages").param("groups", "1.1"))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=60, public"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=60, private"))
                 .andExpect(jsonPath("$.today.groups.length()").value(1))
                 .andExpect(jsonPath("$.today.groups[0].group").value("1.1"))
                 .andExpect(jsonPath("$.changes['1.1'].previousTodayIntervals[0].to")

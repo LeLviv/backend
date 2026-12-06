@@ -47,7 +47,7 @@ class OutageLocationsControllerTest {
 
         mockMvc.perform(get("/api/v1/outages/locations/cities"))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=43200, public"))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=43200, private"))
                 .andExpect(jsonPath("$[0].id").value(693))
                 .andExpect(jsonPath("$[0].name").value("Львів"))
                 .andExpect(jsonPath("$[0].otgName").value("Львівська"));

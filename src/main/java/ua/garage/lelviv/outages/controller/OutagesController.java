@@ -18,7 +18,7 @@ import ua.garage.lelviv.outages.service.LoeOutagesService;
 public class OutagesController {
 
     private static final CacheControl SCHEDULE_CACHE_CONTROL =
-            CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic();
+            CacheControl.maxAge(Duration.ofSeconds(60)).cachePrivate();
 
     private final LoeOutagesService outagesService;
 
