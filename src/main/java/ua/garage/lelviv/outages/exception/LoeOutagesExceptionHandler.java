@@ -31,11 +31,4 @@ public class LoeOutagesExceptionHandler {
         return problemDetailFactory.create(
                 HttpStatus.BAD_GATEWAY, "LOE Outages Parse Failed", "/loe-outages-parse-failed", ex.getMessage());
     }
-
-    @ExceptionHandler(OutageGroupNotFoundException.class)
-    public ProblemDetail handleGroupNotFound(OutageGroupNotFoundException ex) {
-        log.warn("LOE outage group not found: {}", ex.getMessage());
-        return problemDetailFactory.create(
-                HttpStatus.NOT_FOUND, "Outage Group Not Found", "/outage-group-not-found", ex.getMessage());
-    }
 }

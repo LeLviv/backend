@@ -19,16 +19,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import ua.garage.lelviv.outages.client.LoeMenusClient;
 import ua.garage.lelviv.outages.config.LoeOutagesProperties;
-import ua.garage.lelviv.outages.dto.schedule.DayGroupOutageDto;
 import ua.garage.lelviv.outages.dto.schedule.GroupChangeInfoDto;
 import ua.garage.lelviv.outages.dto.schedule.GroupOutageDto;
-import ua.garage.lelviv.outages.dto.schedule.OutageGroupSchedulesDto;
 import ua.garage.lelviv.outages.dto.schedule.OutageIntervalDto;
 import ua.garage.lelviv.outages.dto.schedule.OutageScheduleDto;
 import ua.garage.lelviv.outages.dto.schedule.OutageSchedulesDto;
 import ua.garage.lelviv.outages.exception.LoeOutagesFetchException;
 import ua.garage.lelviv.outages.exception.LoeOutagesParseException;
-import ua.garage.lelviv.outages.exception.OutageGroupNotFoundException;
 import ua.garage.lelviv.outages.parser.LoeMenuItemRaw;
 import ua.garage.lelviv.outages.parser.LoeScheduleHtmlParser;
 
@@ -106,29 +103,6 @@ public class LoeOutagesService {
                 filterScheduleByGroups(all.today(), targetGroups),
                 filterScheduleByGroups(all.tomorrow(), targetGroups),
                 filteredChanges);
-    }
-
-    public OutageGroupSchedulesDto getGroupSchedules(String group) {
-        if (group == null || group.isBlank()) {
-            throw new OutageGroupNotFoundException("Outage group must not be blank");
-        }
-        String normalizedGroup = group.trim();
-        OutageSchedulesDto all = getSchedules();
-
-        DayGroupOutageDto today = extractDayGroup(all.today(), normalizedGroup);
-        DayGroupOutageDto tomorrow = extractDayGroup(all.tomorrow(), normalizedGroup);
-        if (today == null && tomorrow == null) {
-            throw new OutageGroupNotFoundException("Outage group not found: " + normalizedGroup);
-        }
-        return new OutageGroupSchedulesDto(
-                normalizedGroup, today, tomorrow, all.changes().get(normalizedGroup));
-    }
-
-    public Optional<GroupOutageDto> getTodayOutagesForGroup(String group) {
-        if (group == null || group.isBlank()) {
-            return Optional.empty();
-        }
-        return findGroup(getTodaySchedule(), group.trim());
     }
 
     private OutageSchedulesDto refreshFromApi(CachedSchedules current) {
@@ -261,12 +235,6 @@ public class LoeOutagesService {
                 .filter(g -> targetGroups.contains(g.group()))
                 .toList();
         return new OutageScheduleDto(schedule.date(), schedule.updatedAt(), filtered);
-    }
-
-    private DayGroupOutageDto extractDayGroup(OutageScheduleDto schedule, String group) {
-        return findGroup(schedule, group)
-                .map(g -> new DayGroupOutageDto(schedule.date(), schedule.updatedAt(), g.intervals()))
-                .orElse(null);
     }
 
     private record CachedSchedules(String eTag, Instant fetchedAt, OutageSchedulesDto schedules) {}

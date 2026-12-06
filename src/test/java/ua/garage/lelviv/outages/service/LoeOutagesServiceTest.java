@@ -25,12 +25,10 @@ import tools.jackson.databind.json.JsonMapper;
 import ua.garage.lelviv.outages.client.LoeMenusClient;
 import ua.garage.lelviv.outages.config.LoeOutagesProperties;
 import ua.garage.lelviv.outages.dto.schedule.GroupOutageDto;
-import ua.garage.lelviv.outages.dto.schedule.OutageGroupSchedulesDto;
 import ua.garage.lelviv.outages.dto.schedule.OutageScheduleDto;
 import ua.garage.lelviv.outages.dto.schedule.OutageSchedulesDto;
 import ua.garage.lelviv.outages.exception.LoeOutagesFetchException;
 import ua.garage.lelviv.outages.exception.LoeOutagesParseException;
-import ua.garage.lelviv.outages.exception.OutageGroupNotFoundException;
 import ua.garage.lelviv.outages.parser.LoeMenuStreamParser;
 import ua.garage.lelviv.outages.parser.LoeScheduleHtmlParser;
 
@@ -107,16 +105,19 @@ class LoeOutagesServiceTest {
     }
 
     @Test
-    void getTodayOutagesForGroupFindsMatchingGroup() {
+    void getSchedulesForGroupsFiltersSingleGroupAndBlankParam() {
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess(SAMPLE_RESPONSE, MediaType.APPLICATION_JSON));
         mockServer
                 .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
                 .andRespond(withSuccess(SAMPLE_RESPONSE, MediaType.APPLICATION_JSON));
 
-        GroupOutageDto groupOutage = service.getTodayOutagesForGroup(" 1.1 ").orElseThrow();
+        OutageSchedulesDto single = service.getSchedulesForGroups(java.util.List.of(" 1.1 "));
+        assertThat(single.today().groups()).extracting(GroupOutageDto::group).containsExactly("1.1");
 
-        assertThat(groupOutage.group()).isEqualTo("1.1");
-        assertThat(groupOutage.intervals()).hasSize(1);
-        assertThat(service.getTodayOutagesForGroup(" ")).isEmpty();
+        OutageSchedulesDto all = service.getSchedulesForGroups(java.util.List.of(" "));
+        assertThat(all.today().groups()).hasSize(1);
         mockServer.verify();
     }
 
@@ -232,36 +233,6 @@ class LoeOutagesServiceTest {
         assertThat(filtered.tomorrow().groups())
                 .extracting(GroupOutageDto::group)
                 .containsExactly("1.1", "3.1");
-        mockServer.verify();
-    }
-
-    @Test
-    void getGroupSchedulesReturnsGroupOrThrowsNotFound() {
-        String response = """
-                [
-                  {
-                    "menuItems": [
-                      {
-                        "name": "Today",
-                        "rawHtml": "<div><p><b>Графік погодинних відключень на 03.12.2026</b></p><p>Група 1.1. Електроенергії немає з 08:00 до 11:30.</p></div>"
-                      }
-                    ]
-                  }
-                ]
-                """;
-        mockServer
-                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
-                .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
-        mockServer
-                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
-                .andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
-
-        OutageGroupSchedulesDto group = service.getGroupSchedules("1.1");
-        assertThat(group.group()).isEqualTo("1.1");
-        assertThat(group.today().intervals()).hasSize(1);
-        assertThat(group.tomorrow()).isNull();
-
-        assertThatThrownBy(() -> service.getGroupSchedules("9.9")).isInstanceOf(OutageGroupNotFoundException.class);
         mockServer.verify();
     }
 
@@ -384,8 +355,14 @@ class LoeOutagesServiceTest {
         assertThat(second.changes().get("1.1").previousTodayIntervals())
                 .containsExactly(new ua.garage.lelviv.outages.dto.schedule.OutageIntervalDto(
                         java.time.LocalTime.of(8, 0), java.time.LocalTime.of(11, 30)));
-        assertThat(trackedService.getGroupSchedules("1.1").changeInfo()).isNotNull();
-        assertThat(trackedService.getGroupSchedules("1.2").changeInfo()).isNull();
+        assertThat(trackedService
+                        .getSchedulesForGroups(java.util.List.of("1.1"))
+                        .changes())
+                .containsOnlyKeys("1.1");
+        assertThat(trackedService
+                        .getSchedulesForGroups(java.util.List.of("1.2"))
+                        .changes())
+                .isEmpty();
         mockServer.verify();
     }
 
