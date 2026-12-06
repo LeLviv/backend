@@ -1,6 +1,6 @@
 package ua.garage.lelviv.payment.service;
 
-
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -14,8 +14,6 @@ import ua.garage.lelviv.payment.gateway.MonobankGateway;
 import ua.garage.lelviv.payment.internal.PaymentStateMachine;
 import ua.garage.lelviv.payment.repository.PaymentRepository;
 
-import java.util.Optional;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -27,44 +25,51 @@ public class WebhookProcessingService {
 
     @Transactional
     public void processMonobankWebhook(MonobankDto.WebhookPayload payload) {
-        if(payload.invoiceId() == null || payload.status() == null) {
+        if (payload.invoiceId() == null || payload.status() == null) {
             log.warn("Ignoring malformed Monobank webhook: {}", payload);
             return;
         }
 
         Optional<Payment> optionalPayment = paymentRepository.findByExternalInvoiceIdForUpdate(payload.invoiceId());
-        if(optionalPayment.isEmpty()) {
+        if (optionalPayment.isEmpty()) {
             log.warn("Received webhook for unknown invoiceId={}", payload.invoiceId());
             return;
         }
 
         Payment payment = optionalPayment.get();
 
-        if(payload.modifiedDate() != null && payment.getLastWebhookModifiedAt() != null && payload.modifiedDate().isBefore(payment.getLastWebhookModifiedAt())) {
-            log.info("Ignoring stale webhook for paymentId={}, webhookDate={}, lastSavedDate={}", payment.getId(), payload.modifiedDate(), payment.getLastWebhookModifiedAt());
+        if (payload.modifiedDate() != null
+                && payment.getLastWebhookModifiedAt() != null
+                && payload.modifiedDate().isBefore(payment.getLastWebhookModifiedAt())) {
+            log.info(
+                    "Ignoring stale webhook for paymentId={}, webhookDate={}, lastSavedDate={}",
+                    payment.getId(),
+                    payload.modifiedDate(),
+                    payment.getLastWebhookModifiedAt());
             return;
         }
 
         PaymentStatus nextStatus = MonobankGateway.mapStatus(payload.status());
 
-        if(payment.getStatus() == nextStatus) {
+        if (payment.getStatus() == nextStatus) {
             log.debug("Duplicate webhook status={} for paymentId={}", nextStatus, payment.getId());
             return;
         }
 
         payment.setStatus(nextStatus);
-        if(payload.modifiedDate() != null) {
+        if (payload.modifiedDate() != null) {
             payment.setLastWebhookModifiedAt(payload.modifiedDate());
         }
 
         paymentRepository.save(payment);
-        log.info("Payment {} transitioned to {} (ref={}:{})", payment.getId(), nextStatus, payment.getReferenceType(), payment.getReferenceId());
+        log.info(
+                "Payment {} transitioned to {} (ref={}:{})",
+                payment.getId(),
+                nextStatus,
+                payment.getReferenceType(),
+                payment.getReferenceId());
 
         eventPublisher.publishEvent(new PaymentStatusChangedEvent(
-                payment.getId(),
-                payment.getReferenceType(),
-                payment.getReferenceId(),
-                nextStatus
-        ));
+                payment.getId(), payment.getReferenceType(), payment.getReferenceId(), nextStatus));
     }
 }

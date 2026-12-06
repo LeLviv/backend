@@ -1,6 +1,5 @@
 package ua.garage.lelviv.payment.controller;
 
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,10 +24,8 @@ public class PaymentWebhookController {
 
     @PostMapping
     public ResponseEntity<Void> handleMonobankWebhook(
-            @RequestBody byte[] rawBody,
-            @RequestHeader(value = "X-Sign", required = false) String xSign
-    ) {
-        if(!signatureVerifier.verify(rawBody, xSign)) {
+            @RequestBody byte[] rawBody, @RequestHeader(value = "X-Sign", required = false) String xSign) {
+        if (!signatureVerifier.verify(rawBody, xSign)) {
             log.warn("Rejected Monobank webhook with invalid X-sign");
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -42,5 +39,4 @@ public class PaymentWebhookController {
             return ResponseEntity.badRequest().build();
         }
     }
-
 }

@@ -1,5 +1,6 @@
 package ua.garage.lelviv.payment.service;
 
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,8 +17,6 @@ import ua.garage.lelviv.payment.gateway.GatewayInvoiceResult;
 import ua.garage.lelviv.payment.gateway.PaymentGateway;
 import ua.garage.lelviv.payment.repository.PaymentRepository;
 
-import java.util.UUID;
-
 @Service
 @RequiredArgsConstructor
 public class PaymentService implements PaymentFacade {
@@ -25,34 +24,27 @@ public class PaymentService implements PaymentFacade {
     private final PaymentGateway paymentGateway;
     private final TransactionTemplate transactionTemplate;
 
-
     @Override
     public PaymentInitResult initiatePayment(CreatePaymentRequest request) {
-        Payment payment = transactionTemplate.execute(status ->
-                paymentRepository.save(Payment.builder()
-                        .userId(request.userId())
-                        .amountKopiyok(request.amountKopiyok())
-                        .referenceType(request.referenceType())
-                        .referenceId(request.referenceId())
-                        .description(request.description())
-                        .build())
-        );
+        Payment payment = transactionTemplate.execute(status -> paymentRepository.save(Payment.builder()
+                .userId(request.userId())
+                .amountKopiyok(request.amountKopiyok())
+                .referenceType(request.referenceType())
+                .referenceId(request.referenceId())
+                .description(request.description())
+                .build()));
 
         GatewayInvoiceResult invoice;
 
         try {
-            invoice = paymentGateway.createInvoice(
-                    payment.getId(),
-                    payment.getAmountKopiyok(),
-                    payment.getDescription()
-            );
+            invoice =
+                    paymentGateway.createInvoice(payment.getId(), payment.getAmountKopiyok(), payment.getDescription());
         } catch (Exception ex) {
             transactionTemplate.executeWithoutResult(status -> {
                 payment.setStatus(PaymentStatus.FAILURE);
                 paymentRepository.save(payment);
             });
             throw ex;
-
         }
 
         transactionTemplate.executeWithoutResult(status -> {
@@ -66,7 +58,8 @@ public class PaymentService implements PaymentFacade {
 
     @Transactional(readOnly = true)
     public PaymentStatusResponse getPaymentStatus(UUID paymentId, Long userId) {
-        Payment payment = paymentRepository.findByIdAndUserId(paymentId, userId)
+        Payment payment = paymentRepository
+                .findByIdAndUserId(paymentId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
 
         return new PaymentStatusResponse(
@@ -74,7 +67,6 @@ public class PaymentService implements PaymentFacade {
                 payment.getStatus(),
                 payment.getAmountKopiyok(),
                 payment.getReferenceType(),
-                payment.getReferenceId()
-        );
+                payment.getReferenceId());
     }
 }

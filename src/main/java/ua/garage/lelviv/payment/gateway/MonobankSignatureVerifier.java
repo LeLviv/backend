@@ -1,12 +1,5 @@
 package ua.garage.lelviv.payment.gateway;
 
-
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.PublicKey;
@@ -15,6 +8,11 @@ import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
 
 @Slf4j
 @Component
@@ -40,17 +38,17 @@ public class MonobankSignatureVerifier {
     }
 
     public boolean verify(byte[] rawBody, String xSignHeader) {
-        if(rawBody == null || xSignHeader == null || xSignHeader.isBlank()) {
+        if (rawBody == null || xSignHeader == null || xSignHeader.isBlank()) {
             return false;
         }
 
         PublicKey key = getPublicKey();
-        if(verifyWithKey(rawBody, xSignHeader, key)) {
+        if (verifyWithKey(rawBody, xSignHeader, key)) {
             return true;
         }
 
         PublicKey refreshedKey = refreshPublicKeyIfAllowed();
-        if(refreshedKey != null && refreshedKey != key) {
+        if (refreshedKey != null && refreshedKey != key) {
             return verifyWithKey(rawBody, xSignHeader, refreshedKey);
         }
 
@@ -72,39 +70,34 @@ public class MonobankSignatureVerifier {
 
     private PublicKey getPublicKey() {
         PublicKey key = cachedPublicKey;
-        if(key != null) {
+        if (key != null) {
             return key;
         }
         return fetchAndCachePublicKey();
     }
 
     private synchronized PublicKey refreshPublicKeyIfAllowed() {
-        if(Instant.now().isBefore(lastRefreshAt.plus(REFRESH_COOLDOWN))) {
+        if (Instant.now().isBefore(lastRefreshAt.plus(REFRESH_COOLDOWN))) {
             return cachedPublicKey;
         }
         return fetchAndCachePublicKey();
     }
 
     private synchronized PublicKey fetchAndCachePublicKey() {
-        var response = restClient.get()
-                .uri("/api/merchant/pubkey")
-                .retrieve()
-                .body(MonobankDto.PubKeyResponse.class);
+        var response = restClient.get().uri("/api/merchant/pubkey").retrieve().body(MonobankDto.PubKeyResponse.class);
 
-        if(response == null || response.key() == null || response.key().isBlank()) {
+        if (response == null || response.key() == null || response.key().isBlank()) {
             throw new IllegalStateException("Monobank returned empty public key");
         }
 
         try {
             String pem = new String(Base64.getDecoder().decode(response.key()), StandardCharsets.UTF_8);
-            String base64Der = pem
-                    .replace("-----BEGIN PUBLIC KEY-----", "")
+            String base64Der = pem.replace("-----BEGIN PUBLIC KEY-----", "")
                     .replace("-----END PUBLIC KEY-----", "")
                     .replaceAll("\\s+", "");
 
             byte[] derBytes = Base64.getDecoder().decode(base64Der);
-            PublicKey publicKey = KeyFactory.getInstance("EC")
-                    .generatePublic(new X509EncodedKeySpec(derBytes));
+            PublicKey publicKey = KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(derBytes));
 
             this.cachedPublicKey = publicKey;
             this.lastRefreshAt = Instant.now();
@@ -114,5 +107,4 @@ public class MonobankSignatureVerifier {
             throw new IllegalStateException("Failed to parse Monobank public key", ex);
         }
     }
-
 }

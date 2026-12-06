@@ -1,15 +1,13 @@
 package ua.garage.lelviv.payment.entity;
 
-
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import ua.garage.lelviv.payment.dto.PaymentReferenceType;
 import ua.garage.lelviv.payment.dto.PaymentStatus;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -69,6 +67,4 @@ public class Payment {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
-
 }

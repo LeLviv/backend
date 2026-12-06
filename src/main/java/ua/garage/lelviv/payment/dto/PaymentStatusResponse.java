@@ -7,6 +7,4 @@ public record PaymentStatusResponse(
         PaymentStatus status,
         Long amountKopiyok,
         PaymentReferenceType referenceType,
-        String referenceId
-) {
-}
+        String referenceId) {}
