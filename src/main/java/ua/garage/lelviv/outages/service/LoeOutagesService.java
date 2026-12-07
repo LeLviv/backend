@@ -177,6 +177,8 @@ public class LoeOutagesService {
         OutageScheduleDto prevForNewToday = findScheduleByDate(previous, newToday.date());
         OutageScheduleDto prevForNewTomorrow =
                 newTomorrow != null ? findScheduleByDate(previous, newTomorrow.date()) : null;
+        LocalDate prevTodayDate = prevForNewToday != null ? prevForNewToday.date() : null;
+        LocalDate prevTomorrowDate = prevForNewTomorrow != null ? prevForNewTomorrow.date() : null;
 
         Set<String> allGroups = new HashSet<>();
         collectGroupNames(prevForNewToday, allGroups);
@@ -194,7 +196,10 @@ public class LoeOutagesService {
             if (todayChanged || tomorrowChanged) {
                 List<OutageIntervalDto> prevTodayIntervals = findGroupIntervals(prevForNewToday, group);
                 List<OutageIntervalDto> prevTomorrowIntervals = findGroupIntervals(prevForNewTomorrow, group);
-                groupChanges.put(group, new GroupChangeInfoDto(changedAt, prevTodayIntervals, prevTomorrowIntervals));
+                groupChanges.put(
+                        group,
+                        new GroupChangeInfoDto(
+                                changedAt, prevTodayDate, prevTodayIntervals, prevTomorrowDate, prevTomorrowIntervals));
                 log.info(
                         "Detected outage schedule change for group {} at {} (todayChanged={}, tomorrowChanged={})",
                         group,

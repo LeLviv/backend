@@ -77,7 +77,9 @@ class OutagesControllerTest {
                         "1.1", List.of(new OutageIntervalDto(LocalTime.of(8, 0), LocalTime.of(11, 30))))));
         GroupChangeInfoDto changeInfo = new GroupChangeInfoDto(
                 Instant.parse("2026-12-03T01:00:00Z"),
+                LocalDate.of(2026, 12, 3),
                 List.of(new OutageIntervalDto(LocalTime.of(8, 0), LocalTime.of(10, 0))),
+                null,
                 null);
         when(outagesService.getSchedulesForGroups(List.of("1.1")))
                 .thenReturn(new OutageSchedulesDto(filtered, null, Map.of("1.1", changeInfo)));
@@ -89,6 +91,7 @@ class OutagesControllerTest {
                 .andExpect(jsonPath("$.today.groups[0].group").value("1.1"))
                 .andExpect(jsonPath("$.today.groups[0].intervals[0].from").value("08:00"))
                 .andExpect(jsonPath("$.today.groups[0].intervals[0].to").value("11:30"))
+                .andExpect(jsonPath("$.changes['1.1'].previousTodayDate").value("2026-12-03"))
                 .andExpect(jsonPath("$.changes['1.1'].previousTodayIntervals[0].to")
                         .value("10:00"));
     }

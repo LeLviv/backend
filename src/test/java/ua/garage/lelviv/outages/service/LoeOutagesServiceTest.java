@@ -368,6 +368,8 @@ class LoeOutagesServiceTest {
         OutageSchedulesDto second = trackedService.refreshSchedules();
         assertThat(second.changes()).containsOnlyKeys("1.1");
         assertThat(second.changes().get("1.1").lastChangedAt()).isNotNull();
+        assertThat(second.changes().get("1.1").previousTodayDate()).isEqualTo(LocalDate.of(2026, 12, 3));
+        assertThat(second.changes().get("1.1").previousTomorrowDate()).isNull();
         assertThat(second.changes().get("1.1").previousTodayIntervals())
                 .containsExactly(new ua.garage.lelviv.outages.dto.schedule.OutageIntervalDto(
                         java.time.LocalTime.of(8, 0), java.time.LocalTime.of(11, 30)));
@@ -479,6 +481,8 @@ class LoeOutagesServiceTest {
         OutageSchedulesDto rolledOver = trackedService.refreshSchedules();
 
         assertThat(rolledOver.changes()).containsOnlyKeys("1.1");
+        assertThat(rolledOver.changes().get("1.1").previousTodayDate()).isEqualTo(LocalDate.of(2026, 12, 4));
+        assertThat(rolledOver.changes().get("1.1").previousTomorrowDate()).isNull();
         assertThat(rolledOver.changes().get("1.1").previousTodayIntervals())
                 .containsExactly(new ua.garage.lelviv.outages.dto.schedule.OutageIntervalDto(
                         java.time.LocalTime.of(12, 0), java.time.LocalTime.of(15, 0)));
@@ -528,6 +532,8 @@ class LoeOutagesServiceTest {
         OutageSchedulesDto updated = trackedService.refreshSchedules();
 
         assertThat(updated.changes()).containsOnlyKeys("1.1");
+        assertThat(updated.changes().get("1.1").previousTodayDate()).isEqualTo(LocalDate.of(2026, 12, 3));
+        assertThat(updated.changes().get("1.1").previousTomorrowDate()).isNull();
         assertThat(updated.changes().get("1.1").previousTomorrowIntervals()).isNull();
         mockServer.verify();
     }
