@@ -382,6 +382,156 @@ class LoeOutagesServiceTest {
         mockServer.verify();
     }
 
+    @Test
+    void refreshSchedulesDoesNotRecordChangesOnMidnightRolloverWhenUnchanged() {
+        String beforeMidnight = """
+                [
+                  {
+                    "menuItems": [
+                      {
+                        "name": "Today",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 03.12.2026</b></p><p>Група 1.1. Електроенергії немає з 08:00 до 11:30.</p></div>"
+                      },
+                      {
+                        "name": "Tomorrow",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 04.12.2026</b></p><p>Група 1.1. Електроенергії немає з 12:00 до 15:00.</p></div>"
+                      }
+                    ]
+                  }
+                ]
+                """;
+        String afterMidnight = """
+                [
+                  {
+                    "menuItems": [
+                      {
+                        "name": "Today",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 04.12.2026</b></p><p>Група 1.1. Електроенергії немає з 12:00 до 15:00.</p></div>"
+                      },
+                      {
+                        "name": "Tomorrow",
+                        "rawHtml": ""
+                      }
+                    ]
+                  }
+                ]
+                """;
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess(beforeMidnight, MediaType.APPLICATION_JSON));
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess(afterMidnight, MediaType.APPLICATION_JSON));
+
+        LoeOutagesService trackedService = createService(Duration.ofMinutes(5));
+        trackedService.getSchedules();
+        OutageSchedulesDto rolledOver = trackedService.refreshSchedules();
+
+        assertThat(rolledOver.today().date()).isEqualTo(LocalDate.of(2026, 12, 4));
+        assertThat(rolledOver.tomorrow()).isNull();
+        assertThat(rolledOver.changes()).isEmpty();
+        mockServer.verify();
+    }
+
+    @Test
+    void refreshSchedulesRecordsChangesOnMidnightRolloverWhenIntervalsDiffer() {
+        String beforeMidnight = """
+                [
+                  {
+                    "menuItems": [
+                      {
+                        "name": "Today",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 03.12.2026</b></p><p>Група 1.1. Електроенергії немає з 08:00 до 11:30.</p><p>Група 1.2. Електроенергії немає з 11:30 до 15:00.</p></div>"
+                      },
+                      {
+                        "name": "Tomorrow",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 04.12.2026</b></p><p>Група 1.1. Електроенергії немає з 12:00 до 15:00.</p><p>Група 1.2. Електроенергії немає з 15:00 до 18:00.</p></div>"
+                      }
+                    ]
+                  }
+                ]
+                """;
+        String afterMidnightModified = """
+                [
+                  {
+                    "menuItems": [
+                      {
+                        "name": "Today",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 04.12.2026</b></p><p>Група 1.1. Електроенергії немає з 12:00 до 16:30.</p><p>Група 1.2. Електроенергії немає з 15:00 до 18:00.</p></div>"
+                      },
+                      {
+                        "name": "Tomorrow",
+                        "rawHtml": ""
+                      }
+                    ]
+                  }
+                ]
+                """;
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess(beforeMidnight, MediaType.APPLICATION_JSON));
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess(afterMidnightModified, MediaType.APPLICATION_JSON));
+
+        LoeOutagesService trackedService = createService(Duration.ofMinutes(5));
+        trackedService.getSchedules();
+        OutageSchedulesDto rolledOver = trackedService.refreshSchedules();
+
+        assertThat(rolledOver.changes()).containsOnlyKeys("1.1");
+        assertThat(rolledOver.changes().get("1.1").previousTodayIntervals())
+                .containsExactly(new ua.garage.lelviv.outages.dto.schedule.OutageIntervalDto(
+                        java.time.LocalTime.of(12, 0), java.time.LocalTime.of(15, 0)));
+        mockServer.verify();
+    }
+
+    @Test
+    void refreshSchedulesRecordsChangeWhenTomorrowPublishedFirstTime() {
+        String withoutTomorrow = """
+                [
+                  {
+                    "menuItems": [
+                      {
+                        "name": "Today",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 03.12.2026</b></p><p>Група 1.1. Електроенергії немає з 08:00 до 11:30.</p></div>"
+                      },
+                      {"name": "Tomorrow", "rawHtml": ""}
+                    ]
+                  }
+                ]
+                """;
+        String withTomorrow = """
+                [
+                  {
+                    "menuItems": [
+                      {
+                        "name": "Today",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 03.12.2026</b></p><p>Група 1.1. Електроенергії немає з 08:00 до 11:30.</p></div>"
+                      },
+                      {
+                        "name": "Tomorrow",
+                        "rawHtml": "<div><p><b>Графік погодинних відключень на 04.12.2026</b></p><p>Група 1.1. Електроенергії немає з 12:00 до 15:00.</p></div>"
+                      }
+                    ]
+                  }
+                ]
+                """;
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess(withoutTomorrow, MediaType.APPLICATION_JSON));
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess(withTomorrow, MediaType.APPLICATION_JSON));
+
+        LoeOutagesService trackedService = createService(Duration.ofMinutes(5));
+        trackedService.getSchedules();
+        OutageSchedulesDto updated = trackedService.refreshSchedules();
+
+        assertThat(updated.changes()).containsOnlyKeys("1.1");
+        assertThat(updated.changes().get("1.1").previousTomorrowIntervals()).isNull();
+        mockServer.verify();
+    }
+
     private byte[] gzip(String input) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (GZIPOutputStream gzipOut = new GZIPOutputStream(out)) {
