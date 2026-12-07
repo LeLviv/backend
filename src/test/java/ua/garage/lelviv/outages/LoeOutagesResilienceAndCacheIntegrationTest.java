@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration;
 import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
@@ -27,12 +28,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import ua.garage.lelviv.common.cache.DefaultCacheConfig;
 import ua.garage.lelviv.outages.client.LoeMenusClient;
 import ua.garage.lelviv.outages.config.LoeOutagesConfig;
 import ua.garage.lelviv.outages.config.LoeOutagesResilienceConfig;
@@ -82,6 +85,7 @@ class LoeOutagesResilienceAndCacheIntegrationTest {
     private CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Autowired
+    @Qualifier("outagesLocationsCacheManager")
     private CacheManager outagesLocationsCacheManager;
 
     @BeforeAll
@@ -208,6 +212,7 @@ class LoeOutagesResilienceAndCacheIntegrationTest {
             })
     @EnableCaching
     @Import({
+        DefaultCacheConfig.class,
         LoeOutagesConfig.class,
         LoeOutagesResilienceConfig.class,
         LoeMenuStreamParser.class,
@@ -217,6 +222,11 @@ class LoeOutagesResilienceAndCacheIntegrationTest {
         LoeLocationService.class
     })
     static class TestConfig {
+
+        @Bean
+        CacheManager weatherCacheManager() {
+            return new ConcurrentMapCacheManager();
+        }
 
         @Bean
         CircuitBreakerRegistry circuitBreakerRegistry() {

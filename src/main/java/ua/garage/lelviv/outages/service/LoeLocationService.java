@@ -11,6 +11,7 @@ import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cache.annotation.CacheConfig;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
@@ -28,6 +29,7 @@ import ua.garage.lelviv.outages.exception.LoeOutagesFetchException;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@CacheConfig(cacheManager = "outagesLocationsCacheManager")
 public class LoeLocationService {
 
     private static final String PAGINATION_PARAM = "pagination";
@@ -41,11 +43,7 @@ public class LoeLocationService {
     @Qualifier("loePowerApiRestClient")
     private final RestClient loePowerApiRestClient;
 
-    @Cacheable(
-            cacheManager = "outagesLocationsCacheManager",
-            value = LoeOutagesConfig.CITIES_CACHE,
-            key = "'all'",
-            sync = true)
+    @Cacheable(value = LoeOutagesConfig.CITIES_CACHE, key = "'all'", sync = true)
     @CircuitBreaker(name = LoeOutagesResilienceConfig.LOE_POWER_API_RESILIENCE)
     @Retry(name = LoeOutagesResilienceConfig.LOE_POWER_API_RESILIENCE)
     public List<CityDto> getCities() {
@@ -63,11 +61,7 @@ public class LoeLocationService {
                 .toList();
     }
 
-    @Cacheable(
-            cacheManager = "outagesLocationsCacheManager",
-            value = LoeOutagesConfig.STREETS_CACHE,
-            key = "#cityId",
-            sync = true)
+    @Cacheable(value = LoeOutagesConfig.STREETS_CACHE, key = "#cityId", sync = true)
     @CircuitBreaker(name = LoeOutagesResilienceConfig.LOE_POWER_API_RESILIENCE)
     @Retry(name = LoeOutagesResilienceConfig.LOE_POWER_API_RESILIENCE)
     public List<StreetDto> getStreets(long cityId) {
@@ -83,11 +77,7 @@ public class LoeLocationService {
         return response.stream().map(s -> new StreetDto(s.id(), s.name())).toList();
     }
 
-    @Cacheable(
-            cacheManager = "outagesLocationsCacheManager",
-            value = LoeOutagesConfig.BUILDINGS_CACHE,
-            key = "#cityId + '_' + #streetId",
-            sync = true)
+    @Cacheable(value = LoeOutagesConfig.BUILDINGS_CACHE, key = "#cityId + '_' + #streetId", sync = true)
     @CircuitBreaker(name = LoeOutagesResilienceConfig.LOE_POWER_API_RESILIENCE)
     @Retry(name = LoeOutagesResilienceConfig.LOE_POWER_API_RESILIENCE)
     public List<BuildingGroupDto> getBuildingsWithGroups(long cityId, long streetId) {

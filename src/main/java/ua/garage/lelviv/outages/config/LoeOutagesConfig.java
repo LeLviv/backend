@@ -3,12 +3,12 @@ package ua.garage.lelviv.outages.config;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -36,10 +36,9 @@ public class LoeOutagesConfig {
     }
 
     @Bean
-    @Primary
     public CacheManager outagesLocationsCacheManager(LoePowerApiProperties properties) {
         CaffeineCacheManager cacheManager = new CaffeineCacheManager();
-        for (String cacheName : java.util.List.of(CITIES_CACHE, STREETS_CACHE, BUILDINGS_CACHE)) {
+        for (String cacheName : List.of(CITIES_CACHE, STREETS_CACHE, BUILDINGS_CACHE)) {
             cacheManager.registerCustomCache(
                     cacheName,
                     Caffeine.newBuilder()
