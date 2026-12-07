@@ -35,7 +35,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.web.client.RestClient;
 import ua.garage.lelviv.common.cache.DefaultCacheConfig;
 import ua.garage.lelviv.outages.client.LoeMenusClient;
 import ua.garage.lelviv.outages.client.LoePowerApiClient;
@@ -243,11 +242,6 @@ class LoeOutagesResilienceAndCacheIntegrationTest {
         @Bean
         CacheManager weatherCacheManager() {
             return new ConcurrentMapCacheManager();
-        }
-
-        @Bean
-        RestClient.Builder restClientBuilder() {
-            return RestClient.builder();
         }
 
         @Bean
