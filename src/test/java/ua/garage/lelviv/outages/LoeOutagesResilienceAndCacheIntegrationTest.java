@@ -38,6 +38,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 import ua.garage.lelviv.common.cache.DefaultCacheConfig;
 import ua.garage.lelviv.outages.client.LoeMenusClient;
+import ua.garage.lelviv.outages.client.LoePowerApiClient;
 import ua.garage.lelviv.outages.config.LoeOutagesConfig;
 import ua.garage.lelviv.outages.config.LoeOutagesResilienceConfig;
 import ua.garage.lelviv.outages.dto.location.CityDto;
@@ -204,6 +205,20 @@ class LoeOutagesResilienceAndCacheIntegrationTest {
         assertThat(MENUS_HITS.get()).isEqualTo(hitsBeforeOpenCall);
     }
 
+    @Test
+    void cachedLocationsAreStillServedWhenPowerApiCircuitBreakerIsOpen() {
+        List<CityDto> cached = locationService.getCities();
+        assertThat(cached).hasSize(1);
+        assertThat(CITIES_HITS.get()).isEqualTo(1);
+
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker(LoeOutagesResilienceConfig.LOE_POWER_API_RESILIENCE);
+        cb.transitionToOpenState();
+
+        List<CityDto> fromCache = locationService.getCities();
+        assertThat(fromCache).isEqualTo(cached);
+        assertThat(CITIES_HITS.get()).isEqualTo(1);
+    }
+
     @Configuration
     @EnableAutoConfiguration(
             exclude = {
@@ -219,6 +234,7 @@ class LoeOutagesResilienceAndCacheIntegrationTest {
         LoeMenuStreamParser.class,
         LoeScheduleHtmlParser.class,
         LoeMenusClient.class,
+        LoePowerApiClient.class,
         LoeOutagesService.class,
         LoeLocationService.class
     })

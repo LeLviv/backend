@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import ua.garage.lelviv.outages.client.LoePowerApiClient;
 import ua.garage.lelviv.outages.dto.location.BuildingGroupDto;
 import ua.garage.lelviv.outages.dto.location.CityDto;
 import ua.garage.lelviv.outages.dto.location.StreetDto;
@@ -26,7 +27,7 @@ class LoeLocationServiceTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://power-api.loe.lviv.ua");
         mockServer = MockRestServiceServer.bindTo(builder).build();
-        service = new LoeLocationService(builder.build());
+        service = new LoeLocationService(new LoePowerApiClient(builder.build()));
     }
 
     @Test
