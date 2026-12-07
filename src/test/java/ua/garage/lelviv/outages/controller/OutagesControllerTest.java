@@ -87,7 +87,9 @@ class OutagesControllerTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=60, private"))
                 .andExpect(jsonPath("$.today.groups.length()").value(1))
                 .andExpect(jsonPath("$.today.groups[0].group").value("1.1"))
+                .andExpect(jsonPath("$.today.groups[0].intervals[0].from").value("08:00"))
+                .andExpect(jsonPath("$.today.groups[0].intervals[0].to").value("11:30"))
                 .andExpect(jsonPath("$.changes['1.1'].previousTodayIntervals[0].to")
-                        .value("10:00:00"));
+                        .value("10:00"));
     }
 }
