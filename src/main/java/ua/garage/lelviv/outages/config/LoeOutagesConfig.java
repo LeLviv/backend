@@ -23,15 +23,17 @@ public class LoeOutagesConfig {
     public static final String BUILDINGS_CACHE = "outagesBuildingsCache";
 
     @Bean
-    public RestClient loeOutagesRestClient(LoeOutagesProperties properties) {
-        return createRestClient(properties.baseUrl(), properties.connectTimeout(), properties.readTimeout())
+    public RestClient loeOutagesRestClient(RestClient.Builder restClientBuilder, LoeOutagesProperties properties) {
+        return createRestClient(
+                        restClientBuilder, properties.baseUrl(), properties.connectTimeout(), properties.readTimeout())
                 .defaultHeader(HttpHeaders.ACCEPT_ENCODING, "gzip")
                 .build();
     }
 
     @Bean
-    public RestClient loePowerApiRestClient(LoePowerApiProperties properties) {
-        return createRestClient(properties.baseUrl(), properties.connectTimeout(), properties.readTimeout())
+    public RestClient loePowerApiRestClient(RestClient.Builder restClientBuilder, LoePowerApiProperties properties) {
+        return createRestClient(
+                        restClientBuilder, properties.baseUrl(), properties.connectTimeout(), properties.readTimeout())
                 .build();
     }
 
@@ -49,13 +51,15 @@ public class LoeOutagesConfig {
         return cacheManager;
     }
 
-    private RestClient.Builder createRestClient(String baseUrl, Duration connectTimeout, Duration readTimeout) {
+    private RestClient.Builder createRestClient(
+            RestClient.Builder restClientBuilder, String baseUrl, Duration connectTimeout, Duration readTimeout) {
         var httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
 
         var requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(readTimeout);
 
-        return RestClient.builder()
+        return restClientBuilder
+                .clone()
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
