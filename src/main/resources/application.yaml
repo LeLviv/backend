@@ -62,8 +62,26 @@ app:
       secret-key: ${JWT_SECRET_KEY}
 
   ai:
-    gemini-api-key: ${GEMINI_API_KEY}
-    timeout: 60000
+    base:
+      stream-timeout: 360s
+
+    provider: ${AI_PROVIDER:ollama}
+
+    ollama:
+      base-url: ${OLLAMA_LLM_BASE_URL:http://localhost:11434}
+      model: ${OLLAMA_MODEL:qwen3:8b}
+      api-key: ${OLLAMA_API_KEY}
+      timeout: 60s
+      generation:
+        temperature: 0.4
+        max-output-tokens: 1500
+        thinking-enabled: false
+
+    gemini:
+      model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+      api-key: ${GEMINI_API_KEY}
+      timeout: 60s
+
     embeddings:
       mock: ${AI_EMBEDDINGS_MOCK:false}
 

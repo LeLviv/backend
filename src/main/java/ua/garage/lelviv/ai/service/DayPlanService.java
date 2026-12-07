@@ -5,6 +5,8 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.function.Consumer;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import ua.garage.lelviv.ai.entity.ChatResponse;
@@ -27,6 +29,11 @@ public class DayPlanService {
         String prompt = buildPromptForRequest(dayPlanRequest);
         ChatResponse chatResponse = aiService.ask(prompt);
         return new DayPlanResponse(chatResponse.reply());
+    }
+
+    public void generatePlanStream(DayPlanRequest dayPlanRequest, Consumer<String> onChunk) {
+        String prompt = buildPromptForRequest(dayPlanRequest);
+        aiService.askStream(prompt, onChunk);
     }
 
     private String buildPromptForRequest(DayPlanRequest dayPlanRequest) {
