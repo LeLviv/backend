@@ -121,6 +121,16 @@ public class LoeOutagesService {
                     schedules.today().date(),
                     schedules.tomorrow() != null ? schedules.tomorrow().date() : "not published");
             return schedules;
+        } catch (LoeOutagesParseException ex) {
+            if (current != null) {
+                log.error(
+                        "Failed to parse LOE schedules ({}), returning stale cache from {}",
+                        ex.getMessage(),
+                        current.fetchedAt(),
+                        ex);
+                return current.schedules();
+            }
+            throw ex;
         } catch (LoeOutagesFetchException | CallNotPermittedException ex) {
             if (current != null) {
                 log.warn(

@@ -288,6 +288,22 @@ class LoeOutagesServiceTest {
     }
 
     @Test
+    void getSchedulesReturnsStaleCacheWhenParseFails() {
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess(SAMPLE_RESPONSE, MediaType.APPLICATION_JSON));
+        mockServer
+                .expect(requestTo("https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"))
+                .andRespond(withSuccess("{broken-json", MediaType.APPLICATION_JSON));
+
+        OutageSchedulesDto first = service.getSchedules();
+        OutageSchedulesDto fallback = service.getSchedules();
+
+        assertThat(fallback).isEqualTo(first);
+        mockServer.verify();
+    }
+
+    @Test
     void getSchedulesThrowsWhenCircuitBreakerOpenAndNoCache() {
         io.github.resilience4j.circuitbreaker.CircuitBreaker cb =
                 io.github.resilience4j.circuitbreaker.CircuitBreaker.ofDefaults("test-cb");
