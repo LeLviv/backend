@@ -26,7 +26,6 @@ public class LoeOutagesConfig {
     public RestClient loeOutagesRestClient(RestClient.Builder restClientBuilder, LoeOutagesProperties properties) {
         return createRestClient(
                         restClientBuilder, properties.baseUrl(), properties.connectTimeout(), properties.readTimeout())
-                .defaultHeader(HttpHeaders.ACCEPT_ENCODING, "gzip")
                 .build();
     }
 
@@ -62,6 +61,7 @@ public class LoeOutagesConfig {
                 .clone()
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
-                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
+                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeader(HttpHeaders.ACCEPT_ENCODING, "gzip");
     }
 }

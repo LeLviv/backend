@@ -6,12 +6,18 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.json.JsonMapper;
 import ua.garage.lelviv.outages.client.LoePowerApiClient;
 import ua.garage.lelviv.outages.dto.location.BuildingGroupDto;
 import ua.garage.lelviv.outages.dto.location.CityDto;
@@ -27,7 +33,8 @@ class LoeLocationServiceTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://power-api.loe.lviv.ua");
         mockServer = MockRestServiceServer.bindTo(builder).build();
-        service = new LoeLocationService(new LoePowerApiClient(builder.build()));
+        service = new LoeLocationService(
+                new LoePowerApiClient(builder.build(), JsonMapper.builder().build()));
     }
 
     @Test
@@ -45,6 +52,27 @@ class LoeLocationServiceTest {
         List<CityDto> cities = service.getCities();
 
         assertThat(cities).containsExactly(new CityDto(693, "Львів", "Львівська"), new CityDto(694, "Броди", null));
+        mockServer.verify();
+    }
+
+    @Test
+    void getCitiesSupportsHydraCollectionObject() {
+        String json = """
+                {
+                  "@context": "/api/contexts/PwCity",
+                  "@type": "hydra:Collection",
+                  "hydra:member": [
+                    {"id": 693, "name": "Львів", "otg": {"name": "Львівська"}}
+                  ]
+                }
+                """;
+        mockServer
+                .expect(requestTo("https://power-api.loe.lviv.ua/api/pw_cities?pagination=false"))
+                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+
+        List<CityDto> cities = service.getCities();
+
+        assertThat(cities).containsExactly(new CityDto(693, "Львів", "Львівська"));
         mockServer.verify();
     }
 
@@ -81,6 +109,29 @@ class LoeLocationServiceTest {
         List<BuildingGroupDto> buildings = service.getBuildingsWithGroups(693, 12446);
 
         assertThat(buildings).containsExactly(new BuildingGroupDto("96", "3.1"), new BuildingGroupDto("100", "1.2"));
+        mockServer.verify();
+    }
+
+    @Test
+    void getCitiesDecompressesGzipResponse() throws IOException {
+        String json = """
+                [{"id": 693, "name": "Львів", "otg": {"name": "Львівська"}}]
+                """;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (GZIPOutputStream gzipOut = new GZIPOutputStream(out)) {
+            gzipOut.write(json.getBytes(StandardCharsets.UTF_8));
+        }
+        HttpHeaders headers = new HttpHeaders();
+        headers.add(HttpHeaders.CONTENT_ENCODING, "gzip");
+
+        mockServer
+                .expect(requestTo("https://power-api.loe.lviv.ua/api/pw_cities?pagination=false"))
+                .andRespond(withSuccess(out.toByteArray(), MediaType.APPLICATION_JSON)
+                        .headers(headers));
+
+        List<CityDto> cities = service.getCities();
+
+        assertThat(cities).containsExactly(new CityDto(693, "Львів", "Львівська"));
         mockServer.verify();
     }
 

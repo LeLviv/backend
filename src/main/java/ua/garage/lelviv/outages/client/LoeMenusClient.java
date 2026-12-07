@@ -2,14 +2,11 @@ package ua.garage.lelviv.outages.client;
 
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
-import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
-import java.util.zip.GZIPInputStream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -61,8 +58,7 @@ public class LoeMenusClient {
 
                         String newETag = response.getHeaders().getETag();
                         String normalizedETag = (newETag != null && !newETag.isBlank()) ? newETag : null;
-                        try (InputStream bodyStream = unwrapContentEncoding(
-                                response.getBody(), response.getHeaders().getFirst(HttpHeaders.CONTENT_ENCODING))) {
+                        try (InputStream bodyStream = LoeHttpResponseUtils.unwrapContentEncoding(response)) {
                             LoeMenusRaw raw = menuStreamParser.extractTodayAndTomorrow(bodyStream);
                             return new FetchResult(false, normalizedETag, fetchedAt, raw);
                         }
@@ -73,14 +69,6 @@ public class LoeMenusClient {
             log.error("Failed to fetch outage schedule from LOE API: {}", ex.getMessage(), ex);
             throw new LoeOutagesFetchException("Failed to fetch outage schedule from LOE API", ex);
         }
-    }
-
-    private InputStream unwrapContentEncoding(InputStream body, String contentEncoding) throws IOException {
-        if (contentEncoding != null && contentEncoding.toLowerCase().contains("gzip")) {
-            log.debug("Decompressing gzip LOE API response stream");
-            return new GZIPInputStream(body);
-        }
-        return body;
     }
 
     public record FetchResult(boolean notModified, String eTag, Instant fetchedAt, LoeMenusRaw raw) {}
