@@ -1,8 +1,10 @@
 package ua.garage.lelviv.events.services;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +21,7 @@ import ua.garage.lelviv.events.exception.EventNotFoundException;
 import ua.garage.lelviv.storage.FileUploadService;
 import ua.garage.lelviv.storage.StorageProperties;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class EventService {
@@ -51,6 +54,16 @@ public class EventService {
 
     @Transactional(readOnly = true)
     public List<EventResponse> searchSimilarEvents(
+            String prompt, LocalDateTime from, LocalDateTime to, boolean freeOnly, boolean upcomingOnly, int limit) {
+        if (prompt == null || prompt.isBlank() || limit <= 0) {
+            return List.of();
+        }
+        float[] targetVector = eventEmbeddingService.computeEmbedding(prompt);
+        return searchSimilarEvents(targetVector, from, to, freeOnly, upcomingOnly, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventResponse> searchSimilarEvents(
             float[] targetVector,
             LocalDateTime from,
             LocalDateTime to,
@@ -60,14 +73,19 @@ public class EventService {
         if (targetVector == null || targetVector.length == 0 || limit <= 0) {
             return List.of();
         }
+        eventRepository.enableHnswIterativeScan();
         String vectorLiteral = toVectorLiteral(targetVector);
-        return eventRepository.findSimilarEvents(vectorLiteral, from, to, freeOnly, upcomingOnly, limit).stream()
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        return eventRepository.findSimilarEvents(vectorLiteral, from, to, freeOnly, upcomingOnly, now, limit).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     public EventResponse createEvent(EventRequest request, MultipartFile thumbnail) {
         validateDates(request);
+        Event draft = new Event();
+        applyRequest(draft, request);
+        final float[] embedding = computeEmbeddingSafely(draft);
         final String thumbnailPath = uploadIfPresent(thumbnail);
 
         try {
@@ -76,7 +94,7 @@ public class EventService {
                 applyRequest(event, request);
                 event.setThumbnailPath(thumbnailPath);
                 Event saved = eventRepository.save(event);
-                saveEmbedding(saved);
+                persistEmbeddingIfPresent(saved.getId(), embedding);
                 return toResponse(saved);
             });
         } catch (Exception e) {
@@ -91,6 +109,10 @@ public class EventService {
             throw new EventNotFoundException(id);
         }
 
+        Event draft = new Event();
+        applyRequest(draft, request);
+        final float[] embedding = computeEmbeddingSafely(draft);
+
         String newPath = uploadIfPresent(thumbnail);
         UpdateResult result;
         try {
@@ -102,7 +124,7 @@ public class EventService {
                     event.setThumbnailPath(newPath);
                 }
                 Event saved = eventRepository.save(event);
-                saveEmbedding(saved);
+                persistEmbeddingIfPresent(saved.getId(), embedding);
                 return new UpdateResult(toResponse(saved), newPath != null ? oldPath : null);
             });
         } catch (Exception e) {
@@ -178,10 +200,18 @@ public class EventService {
         event.setUrl(request.getUrl());
     }
 
-    private void saveEmbedding(Event event) {
-        float[] embedding = eventEmbeddingService.computeEmbedding(event);
+    private float[] computeEmbeddingSafely(Event event) {
+        try {
+            return eventEmbeddingService.computeEmbedding(event);
+        } catch (Exception e) {
+            log.warn("Failed to compute embedding for event '{}', leaving embedding NULL", event.getTitle(), e);
+            return null;
+        }
+    }
+
+    private void persistEmbeddingIfPresent(Long eventId, float[] embedding) {
         if (embedding != null && embedding.length > 0) {
-            eventRepository.updateEmbedding(event.getId(), toVectorLiteral(embedding));
+            eventRepository.updateEmbedding(eventId, toVectorLiteral(embedding));
         }
     }
 

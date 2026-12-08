@@ -88,7 +88,6 @@ dependencies {
 	implementation platform('software.amazon.awssdk:bom:2.27.21')
 	implementation 'software.amazon.awssdk:s3'
 	implementation platform('org.springframework.ai:spring-ai-bom:2.0.0')
-	implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
 	implementation 'org.springframework.ai:spring-ai-starter-model-ollama'
 
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.6'

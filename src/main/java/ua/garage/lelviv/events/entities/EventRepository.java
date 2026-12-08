@@ -10,12 +10,16 @@ import org.springframework.data.repository.query.Param;
 
 public interface EventRepository extends JpaRepository<Event, Long>, JpaSpecificationExecutor<Event> {
 
+    @Modifying
+    @Query(value = "SET LOCAL hnsw.iterative_scan = 'relaxed_order'", nativeQuery = true)
+    void enableHnswIterativeScan();
+
     @Query(
             value = "SELECT * FROM events WHERE embedding IS NOT NULL "
                     + "AND (CAST(:from AS timestamp) IS NULL OR event_start >= CAST(:from AS timestamp)) "
                     + "AND (CAST(:to AS timestamp) IS NULL OR event_start <= CAST(:to AS timestamp)) "
                     + "AND (:freeOnly = false OR price = 0) "
-                    + "AND (:upcomingOnly = false OR event_start >= CURRENT_TIMESTAMP) "
+                    + "AND (:upcomingOnly = false OR event_start >= CAST(:now AS timestamp)) "
                     + "ORDER BY embedding <=> CAST(:targetVector AS vector) LIMIT :limit",
             nativeQuery = true)
     List<Event> findSimilarEvents(
@@ -24,6 +28,7 @@ public interface EventRepository extends JpaRepository<Event, Long>, JpaSpecific
             @Param("to") LocalDateTime to,
             @Param("freeOnly") boolean freeOnly,
             @Param("upcomingOnly") boolean upcomingOnly,
+            @Param("now") LocalDateTime now,
             @Param("limit") int limit);
 
     @Modifying
