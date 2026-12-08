@@ -29,7 +29,7 @@ spring:
     ollama:
       base-url: ${AI_EMBEDDING_URL:http://localhost:11434}
       embedding:
-        model: ${AI_EMBEDDING_MODEL:qwen3:1.7b}
+        model: ${AI_EMBEDDING_MODEL:qwen3-embedding:0.6B}
     vectorstore:
       pgvector:
         initialize-schema: true
