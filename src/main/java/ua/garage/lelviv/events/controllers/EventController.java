@@ -9,8 +9,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import ua.garage.lelviv.events.EventService;
 import ua.garage.lelviv.events.entities.EventResponse;
+import ua.garage.lelviv.events.services.EventService;
 
 @RestController
 @RequestMapping("/api/v1/events")

@@ -8,9 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import ua.garage.lelviv.events.EventService;
 import ua.garage.lelviv.events.entities.EventRequest;
 import ua.garage.lelviv.events.entities.EventResponse;
+import ua.garage.lelviv.events.services.EventService;
 
 @RestController
 @RequestMapping("/api/admin/events")

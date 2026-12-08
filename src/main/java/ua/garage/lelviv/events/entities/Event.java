@@ -29,6 +29,9 @@ public class Event {
     @Column(nullable = false, length = 256)
     private String host;
 
+    @Column(length = 256)
+    private String category;
+
     @Column(name = "thumbnail_path", length = 512)
     private String thumbnailPath;
 
@@ -48,9 +51,15 @@ public class Event {
     @Column(nullable = false, length = 512)
     private String location;
 
+    @Column(length = 256)
+    private String closestStation;
+
     @PositiveOrZero
     @Column(nullable = false)
     private Integer price;
+
+    @Column(length = 3)
+    private String electricityGroup;
 
     @Column(length = 512)
     private String url;

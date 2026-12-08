@@ -1,6 +1,7 @@
-package ua.garage.lelviv.events;
+package ua.garage.lelviv.events.services;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
+import ua.garage.lelviv.events.EventSpecification;
 import ua.garage.lelviv.events.entities.*;
 import ua.garage.lelviv.events.exception.BadEventRequestException;
 import ua.garage.lelviv.events.exception.EventNotFoundException;
@@ -25,6 +27,7 @@ public class EventService {
     private final EventRepository eventRepository;
     private final FileUploadService fileUploadService;
     private final TransactionTemplate transactionTemplate;
+    private final EventEmbeddingService eventEmbeddingService;
 
     @Transactional(readOnly = true)
     public Page<EventResponse> getEvents(
@@ -46,6 +49,23 @@ public class EventService {
         return toResponse(findEventOrThrow(id));
     }
 
+    @Transactional(readOnly = true)
+    public List<EventResponse> searchSimilarEvents(
+            float[] targetVector,
+            LocalDateTime from,
+            LocalDateTime to,
+            boolean freeOnly,
+            boolean upcomingOnly,
+            int limit) {
+        if (targetVector == null || targetVector.length == 0 || limit <= 0) {
+            return List.of();
+        }
+        String vectorLiteral = toVectorLiteral(targetVector);
+        return eventRepository.findSimilarEvents(vectorLiteral, from, to, freeOnly, upcomingOnly, limit).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     public EventResponse createEvent(EventRequest request, MultipartFile thumbnail) {
         validateDates(request);
         final String thumbnailPath = uploadIfPresent(thumbnail);
@@ -55,7 +75,9 @@ public class EventService {
                 Event event = new Event();
                 applyRequest(event, request);
                 event.setThumbnailPath(thumbnailPath);
-                return toResponse(eventRepository.save(event));
+                Event saved = eventRepository.save(event);
+                saveEmbedding(saved);
+                return toResponse(saved);
             });
         } catch (Exception e) {
             deleteIfPresent(thumbnailPath);
@@ -80,6 +102,7 @@ public class EventService {
                     event.setThumbnailPath(newPath);
                 }
                 Event saved = eventRepository.save(event);
+                saveEmbedding(saved);
                 return new UpdateResult(toResponse(saved), newPath != null ? oldPath : null);
             });
         } catch (Exception e) {
@@ -128,25 +151,50 @@ public class EventService {
                 event.getId(),
                 event.getTitle(),
                 event.getHost(),
+                event.getCategory(),
                 fileUploadService.getFileUrl(event.getThumbnailPath()),
                 event.getDescription(),
                 event.getCreatedAt(),
                 event.getEventStart(),
                 event.getEventEnd(),
                 event.getLocation(),
+                event.getClosestStation(),
                 event.getPrice(),
+                event.getElectricityGroup(),
                 event.getUrl());
     }
 
     private void applyRequest(Event event, EventRequest request) {
         event.setTitle(request.getTitle());
         event.setHost(request.getHost());
+        event.setCategory(request.getCategory());
         event.setDescription(request.getDescription());
         event.setEventStart(request.getEventStart());
         event.setEventEnd(request.getEventEnd());
         event.setLocation(request.getLocation());
+        event.setClosestStation(request.getClosestStation());
         event.setPrice(request.getPrice());
+        event.setElectricityGroup(request.getElectricityGroup());
         event.setUrl(request.getUrl());
+    }
+
+    private void saveEmbedding(Event event) {
+        float[] embedding = eventEmbeddingService.computeEmbedding(event);
+        if (embedding != null && embedding.length > 0) {
+            eventRepository.updateEmbedding(event.getId(), toVectorLiteral(embedding));
+        }
+    }
+
+    private static String toVectorLiteral(float[] vector) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < vector.length; i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append(vector[i]);
+        }
+        sb.append(']');
+        return sb.toString();
     }
 
     private record UpdateResult(EventResponse response, String oldPathToDelete) {}

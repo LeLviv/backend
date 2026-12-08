@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import ua.garage.lelviv.ai.entity.ChatResponse;
 import ua.garage.lelviv.ai.entity.DayPlanRequest;
 import ua.garage.lelviv.ai.entity.DayPlanResponse;
-import ua.garage.lelviv.events.EventService;
 import ua.garage.lelviv.events.entities.EventResponse;
+import ua.garage.lelviv.events.services.EventService;
 import ua.garage.lelviv.weather.WeatherService;
 import ua.garage.lelviv.weather.entity.WeatherHourlyDto;
 
