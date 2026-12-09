@@ -30,12 +30,6 @@ spring:
       base-url: ${AI_EMBEDDING_URL:http://localhost:11434}
       embedding:
         model: ${AI_EMBEDDING_MODEL:qwen3-embedding:0.6B}
-    vectorstore:
-      pgvector:
-        initialize-schema: true
-        index-type: HNSW
-        distance-type: COSINE_DISTANCE
-        dimensions: 1024
 
   servlet:
     multipart:

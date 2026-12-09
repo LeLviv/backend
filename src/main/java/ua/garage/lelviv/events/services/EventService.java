@@ -52,14 +52,13 @@ public class EventService {
         return toResponse(findEventOrThrow(id));
     }
 
-    @Transactional(readOnly = true)
     public List<EventResponse> searchSimilarEvents(
             String prompt, LocalDateTime from, LocalDateTime to, boolean freeOnly, boolean upcomingOnly, int limit) {
         if (prompt == null || prompt.isBlank() || limit <= 0) {
             return List.of();
         }
         float[] targetVector = eventEmbeddingService.computeEmbedding(prompt);
-        return searchSimilarEvents(targetVector, from, to, freeOnly, upcomingOnly, limit);
+        return executeSimilarEventsQuery(targetVector, from, to, freeOnly, upcomingOnly, limit);
     }
 
     @Transactional(readOnly = true)
@@ -79,6 +78,28 @@ public class EventService {
         return eventRepository.findSimilarEvents(vectorLiteral, from, to, freeOnly, upcomingOnly, now, limit).stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    private List<EventResponse> executeSimilarEventsQuery(
+            float[] targetVector,
+            LocalDateTime from,
+            LocalDateTime to,
+            boolean freeOnly,
+            boolean upcomingOnly,
+            int limit) {
+        if (targetVector == null || targetVector.length == 0 || limit <= 0) {
+            return List.of();
+        }
+        return transactionTemplate.execute(status -> {
+            eventRepository.enableHnswIterativeScan();
+            String vectorLiteral = toVectorLiteral(targetVector);
+            LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+            return eventRepository
+                    .findSimilarEvents(vectorLiteral, from, to, freeOnly, upcomingOnly, now, limit)
+                    .stream()
+                    .map(this::toResponse)
+                    .toList();
+        });
     }
 
     public EventResponse createEvent(EventRequest request, MultipartFile thumbnail) {
@@ -124,7 +145,11 @@ public class EventService {
                     event.setThumbnailPath(newPath);
                 }
                 Event saved = eventRepository.save(event);
-                persistEmbeddingIfPresent(saved.getId(), embedding);
+                if (embedding != null && embedding.length > 0) {
+                    eventRepository.updateEmbedding(saved.getId(), toVectorLiteral(embedding));
+                } else {
+                    eventRepository.clearEmbedding(saved.getId());
+                }
                 return new UpdateResult(toResponse(saved), newPath != null ? oldPath : null);
             });
         } catch (Exception e) {
