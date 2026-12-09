@@ -13,7 +13,7 @@ import ua.garage.lelviv.payment.service.WebhookProcessingService;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/webhooks/monobank")
+@RequestMapping("/api/v1/payments/webhooks/monobank")
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.payment.provider", havingValue = "monobank")
 public class PaymentWebhookController {
