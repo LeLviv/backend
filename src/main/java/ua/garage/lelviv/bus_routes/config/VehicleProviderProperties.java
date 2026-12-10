@@ -16,4 +16,5 @@ public record VehicleProviderProperties(
 
         @NotNull @DefaultValue("2s") Duration connectTimeout,
 
-        @NotNull @DefaultValue("5s") Duration readTimeout) {}
+        @NotNull @DefaultValue("5s") Duration readTimeout,
+        @NotNull @DefaultValue("12s") Duration cacheTtl) {}

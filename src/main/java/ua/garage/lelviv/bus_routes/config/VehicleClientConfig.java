@@ -42,4 +42,21 @@ public class VehicleClientConfig {
                 })
                 .build();
     }
+
+    @Bean
+    public RestClient gtfsStaticRestClient(GtfsStaticProperties properties) {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(properties.connectTimeout())
+                .build();
+
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(properties.readTimeout());
+
+        return RestClient.builder()
+                .requestFactory(requestFactory)
+                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_OCTET_STREAM_VALUE, MediaType.ALL_VALUE)
+                .defaultHeader(HttpHeaders.USER_AGENT, "gtfs-static-downloader/1.0")
+                .build();
+    }
 }
