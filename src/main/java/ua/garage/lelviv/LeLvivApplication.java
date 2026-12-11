@@ -5,9 +5,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import ua.garage.lelviv.authorization.config.JwtProperties;
+import ua.garage.lelviv.payment.gateway.MonobankProperties;
 
 @SpringBootApplication
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, MonobankProperties.class})
 @EnableScheduling
 public class LeLvivApplication {
 
