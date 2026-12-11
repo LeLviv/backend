@@ -8,6 +8,7 @@ import java.security.spec.X509EncodedKeySpec;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -22,6 +23,7 @@ public class MonobankSignatureVerifier {
     private static final Duration REFRESH_COOLDOWN = Duration.ofMinutes(1);
 
     private final RestClient restClient;
+    private final ReentrantLock keyLock = new ReentrantLock();
     private volatile PublicKey cachedPublicKey;
     private volatile Instant lastRefreshAt = Instant.EPOCH;
 
@@ -73,17 +75,33 @@ public class MonobankSignatureVerifier {
         if (key != null) {
             return key;
         }
-        return fetchAndCachePublicKey();
+        keyLock.lock();
+        try {
+            if (cachedPublicKey != null) {
+                return cachedPublicKey;
+            }
+            return fetchAndCachePublicKey();
+        } finally {
+            keyLock.unlock();
+        }
     }
 
-    private synchronized PublicKey refreshPublicKeyIfAllowed() {
+    private PublicKey refreshPublicKeyIfAllowed() {
         if (Instant.now().isBefore(lastRefreshAt.plus(REFRESH_COOLDOWN))) {
             return cachedPublicKey;
         }
-        return fetchAndCachePublicKey();
+        keyLock.lock();
+        try {
+            if (Instant.now().isBefore(lastRefreshAt.plus(REFRESH_COOLDOWN))) {
+                return cachedPublicKey;
+            }
+            return fetchAndCachePublicKey();
+        } finally {
+            keyLock.unlock();
+        }
     }
 
-    private synchronized PublicKey fetchAndCachePublicKey() {
+    private PublicKey fetchAndCachePublicKey() {
         var response = restClient.get().uri("/api/merchant/pubkey").retrieve().body(MonobankDto.PubKeyResponse.class);
 
         if (response == null || response.key() == null || response.key().isBlank()) {

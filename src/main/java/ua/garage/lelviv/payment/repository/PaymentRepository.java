@@ -22,4 +22,8 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     Optional<Payment> findByExternalInvoiceIdForUpdate(@Param("invoiceId") String invoiceId);
 
     List<Payment> findAllByStatusInAndCreatedAtBefore(Collection<PaymentStatus> statuses, Instant threshold);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p from Payment p where p.id = :id")
+    Optional<Payment> findByIdForUpdate(@Param(("id")) UUID id);
 }

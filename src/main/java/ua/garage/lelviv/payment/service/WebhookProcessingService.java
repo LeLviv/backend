@@ -1,6 +1,7 @@
 package ua.garage.lelviv.payment.service;
 
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -32,11 +33,31 @@ public class WebhookProcessingService {
 
         Optional<Payment> optionalPayment = paymentRepository.findByExternalInvoiceIdForUpdate(payload.invoiceId());
         if (optionalPayment.isEmpty()) {
+            optionalPayment = findByReferenceFallback(payload);
+        }
+        if (optionalPayment.isEmpty()) {
             log.warn("Received webhook for unknown invoiceId={}", payload.invoiceId());
             return;
         }
 
         Payment payment = optionalPayment.get();
+
+        if (payment.getExternalInvoiceId() != null
+                && !payment.getExternalInvoiceId().equals(payload.invoiceId())) {
+            log.warn("Invoice mismatch for paymentId={}", payment.getId());
+            return;
+        }
+        if (payload.amount() != null && !payload.amount().equals(payment.getAmountKopiyok())) {
+            log.warn("Amount mismatch for paymentId={}", payment.getId());
+            return;
+        }
+        if (payload.ccy() != null && !payload.ccy().equals(payment.getCurrency())) {
+            log.warn("Currency mismatch for paymentId={}", payment.getId());
+            return;
+        }
+        if (payment.getExternalInvoiceId() == null) {
+            payment.setExternalInvoiceId(payload.invoiceId());
+        }
 
         if (payload.modifiedDate() != null
                 && payment.getLastWebhookModifiedAt() != null
@@ -56,6 +77,15 @@ public class WebhookProcessingService {
             return;
         }
 
+        if (!stateMachine.canTransition(payment.getStatus(), nextStatus)) {
+            log.warn(
+                    "Rejected invalid transition {} -> {} for paymentId={}",
+                    payment.getStatus(),
+                    nextStatus,
+                    payment.getId());
+            return;
+        }
+
         payment.setStatus(nextStatus);
         if (payload.modifiedDate() != null) {
             payment.setLastWebhookModifiedAt(payload.modifiedDate());
@@ -71,5 +101,17 @@ public class WebhookProcessingService {
 
         eventPublisher.publishEvent(new PaymentStatusChangedEvent(
                 payment.getId(), payment.getReferenceType(), payment.getReferenceId(), nextStatus));
+    }
+
+    private Optional<Payment> findByReferenceFallback(MonobankDto.WebhookPayload payload) {
+        if (payload.reference() == null || payload.reference().isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return paymentRepository.findByIdForUpdate(UUID.fromString(payload.reference()));
+        } catch (IllegalArgumentException ex) {
+            log.warn("Invalid UUID in webhook reference={}", payload.reference());
+            return Optional.empty();
+        }
     }
 }

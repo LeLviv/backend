@@ -147,12 +147,6 @@ app:
       complaints: complaints
       users: users
 
-resilience4j:
-  circuitbreaker:
-    circuitBreakerAspectOrder: 1
-  retry:
-    retryAspectOrder: 2
-
   payment:
     provider: ${PAYMENT_PROVIDER:mock}
     monobank:
@@ -160,3 +154,9 @@ resilience4j:
       token: ${MONOBANK_TOKEN:}
       redirect-url: ${MONOBANK_REDIRECT_URL:http://localhost:3333/payment/result}
       webhook-url: ${MONOBANK_WEBHOOK_URL:}
+
+resilience4j:
+  circuitbreaker:
+    circuitBreakerAspectOrder: 1
+  retry:
+    retryAspectOrder: 2

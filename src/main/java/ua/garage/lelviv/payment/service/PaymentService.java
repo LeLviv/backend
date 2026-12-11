@@ -40,17 +40,23 @@ public class PaymentService implements PaymentFacade {
             invoice =
                     paymentGateway.createInvoice(payment.getId(), payment.getAmountKopiyok(), payment.getDescription());
         } catch (Exception ex) {
-            transactionTemplate.executeWithoutResult(status -> {
-                payment.setStatus(PaymentStatus.FAILURE);
-                paymentRepository.save(payment);
-            });
+            transactionTemplate.executeWithoutResult(status -> paymentRepository
+                    .findByIdForUpdate(payment.getId())
+                    .ifPresent(managed -> {
+                        if (managed.getStatus() == PaymentStatus.PENDING) {
+                            managed.setStatus(PaymentStatus.FAILURE);
+                        }
+                    }));
             throw ex;
         }
 
         transactionTemplate.executeWithoutResult(status -> {
-            payment.setExternalInvoiceId(invoice.externalInvoiceId());
-            payment.setCheckoutUrl(invoice.checkoutUrl());
-            paymentRepository.save(payment);
+            Payment managed =
+                    paymentRepository.findByIdForUpdate(payment.getId()).orElseThrow();
+            if (managed.getExternalInvoiceId() == null) {
+                managed.setExternalInvoiceId(invoice.externalInvoiceId());
+            }
+            managed.setCheckoutUrl(invoice.checkoutUrl());
         });
 
         return new PaymentInitResult(payment.getId(), invoice.checkoutUrl());

@@ -18,7 +18,7 @@ CREATE TABLE payments (
   FOREIGN KEY (user_id) REFERENCES users(id),
 
   CONSTRAINT chk_payments_status
-   CHECK (status IN ('PENDING', 'PROCESSING', 'SUCCESS', 'FAILURE', 'EXPIRED')),
+   CHECK (status IN ('PENDING', 'PROCESSING', 'SUCCESS', 'FAILURE', 'EXPIRED', 'REVERSED')),
 
   CONSTRAINT chk_payments_reference_type
    CHECK (reference_type IN ('PARKING', 'FINE', 'LEOCARD'))

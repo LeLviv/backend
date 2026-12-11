@@ -86,8 +86,9 @@ public class MonobankGateway implements PaymentGateway {
             case "created" -> PaymentStatus.PENDING;
             case "processing", "hold" -> PaymentStatus.PROCESSING;
             case "success" -> PaymentStatus.SUCCESS;
-            case "failure", "reversed" -> PaymentStatus.FAILURE;
+            case "failure" -> PaymentStatus.FAILURE;
             case "expired" -> PaymentStatus.EXPIRED;
+            case "reversed" -> PaymentStatus.REVERSED;
             default -> throw new IllegalArgumentException("Unknown monobank status: " + monoStatus);
         };
     }

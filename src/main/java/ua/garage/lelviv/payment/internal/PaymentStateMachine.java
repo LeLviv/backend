@@ -16,7 +16,7 @@ public class PaymentStateMachine {
                             PaymentStatus.EXPIRED),
             PaymentStatus.PROCESSING, Set.of(PaymentStatus.SUCCESS, PaymentStatus.FAILURE, PaymentStatus.EXPIRED),
             PaymentStatus.FAILURE, Set.of(PaymentStatus.PROCESSING, PaymentStatus.SUCCESS, PaymentStatus.EXPIRED),
-            PaymentStatus.SUCCESS, Set.of(),
+            PaymentStatus.SUCCESS, Set.of(PaymentStatus.REVERSED),
             PaymentStatus.EXPIRED, Set.of());
 
     public boolean canTransition(PaymentStatus current, PaymentStatus next) {
