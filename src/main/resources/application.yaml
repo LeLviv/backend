@@ -23,6 +23,14 @@ spring:
     compose:
       enabled: false
 
+  ai:
+    model:
+      embedding: ${SPRING_AI_MODEL_EMBEDDING:ollama}
+    ollama:
+      base-url: ${AI_EMBEDDING_URL:http://localhost:11434}
+      embedding:
+        model: ${AI_EMBEDDING_MODEL:qwen3-embedding:0.6B}
+
   servlet:
     multipart:
       max-file-size: 5MB
@@ -38,6 +46,8 @@ app:
   ai:
     gemini-api-key: ${GEMINI_API_KEY}
     timeout: 60000
+    embeddings:
+      mock: ${AI_EMBEDDINGS_MOCK:false}
 
   air-raid:
     time-zone: "Europe/Kyiv"
