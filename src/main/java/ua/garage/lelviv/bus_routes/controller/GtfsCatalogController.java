@@ -3,12 +3,10 @@ package ua.garage.lelviv.bus_routes.controller;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import ua.garage.lelviv.bus_routes.catalog.GtfsCatalogDirectory;
 import ua.garage.lelviv.bus_routes.entity.RouteDto;
+import ua.garage.lelviv.bus_routes.entity.RouteGeometryDto;
 import ua.garage.lelviv.bus_routes.entity.StopDto;
 
 @RestController
@@ -23,8 +21,14 @@ public class GtfsCatalogController {
         return ResponseEntity.ok(catalogDirectory.findRoutes(query));
     }
 
+    @GetMapping("/routes/{routeId}/geometry")
+    public ResponseEntity<RouteGeometryDto> getRouteGeometry(@PathVariable String routeId) {
+        return ResponseEntity.ok(catalogDirectory.getRouteGeometry(routeId));
+    }
+
     @GetMapping("/stops")
-    public ResponseEntity<List<StopDto>> getStops(@RequestParam(required = false) String query) {
-        return ResponseEntity.ok(catalogDirectory.findStops(query));
+    public ResponseEntity<List<StopDto>> getStops(
+            @RequestParam(required = false) String query, @RequestParam(defaultValue = "true") boolean deduplicate) {
+        return ResponseEntity.ok(catalogDirectory.findStops(query, deduplicate));
     }
 }

@@ -16,6 +16,7 @@ import ua.garage.lelviv.bus_routes.config.VehicleBaseProperties;
 import ua.garage.lelviv.bus_routes.config.VehicleCacheConfig;
 import ua.garage.lelviv.bus_routes.entity.VehicleFeedDto;
 import ua.garage.lelviv.bus_routes.entity.VehicleFilterRequest;
+import ua.garage.lelviv.bus_routes.exception.RouteNotFoundException;
 import ua.garage.lelviv.bus_routes.exception.VehicleNotFoundException;
 import ua.garage.lelviv.bus_routes.provider.VehicleProvider;
 
@@ -116,9 +117,12 @@ public class VehiclePositionService {
             return filter.routeId().trim();
         }
         if (hasText(filter.routeShortName()) && routeFilterLookup != null) {
-            return routeFilterLookup
-                    .findRouteIdByShortName(filter.routeShortName().trim())
-                    .orElse(null);
+            try {
+                return routeFilterLookup.findRouteIdByShortName(
+                        filter.routeShortName().trim());
+            } catch (RouteNotFoundException ex) {
+                return null;
+            }
         }
         return null;
     }
@@ -225,7 +229,11 @@ public class VehiclePositionService {
         } else if (hasText(vp.trip().routeId())) {
             return vp.trip().routeId();
         } else if (hasText(vp.trip().tripId()) && routeFilterLookup != null) {
-            return routeFilterLookup.findRouteIdByTripId(vp.trip().tripId()).orElse(null);
+            try {
+                return routeFilterLookup.findRouteIdByTripId(vp.trip().tripId());
+            } catch (RouteNotFoundException ex) {
+                return null;
+            }
         }
         return null;
     }

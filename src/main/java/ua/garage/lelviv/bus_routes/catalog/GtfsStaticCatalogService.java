@@ -13,7 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
@@ -21,8 +21,9 @@ import java.util.zip.ZipInputStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-import ua.garage.lelviv.bus_routes.entity.RouteDto;
-import ua.garage.lelviv.bus_routes.entity.StopDto;
+import ua.garage.lelviv.bus_routes.entity.*;
+import ua.garage.lelviv.bus_routes.exception.RouteNotFoundException;
+import ua.garage.lelviv.bus_routes.exception.StopNotFoundException;
 
 @Service
 @RequiredArgsConstructor
@@ -44,7 +45,10 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
         Map<String, List<String>> nextStopIdsByGroupKey = new HashMap<>();
         Map<String, StopDto> representativeStopByGroupKey = new LinkedHashMap<>();
         Map<String, String> nextTripToRoute = new HashMap<>();
+        Map<String, TripMeta> nextTripMetaById = new HashMap<>();
+        Map<String, List<String>> nextTripIdsByRouteId = new HashMap<>();
         Map<String, List<StopTimeEntry>> rawStopTimesByTrip = new HashMap<>();
+        Map<String, List<ShapePointEntry>> rawPointsByShapeId = new HashMap<>();
 
         try (InputStream resourceIn = resource.getInputStream();
                 ZipInputStream zipIn = new ZipInputStream(resourceIn, StandardCharsets.UTF_8)) {
@@ -64,8 +68,9 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
                                 nextGroupKeyByStopId,
                                 nextStopIdsByGroupKey,
                                 representativeStopByGroupKey);
-                    case "trips.txt" -> parseTrips(zipIn, nextTripToRoute);
+                    case "trips.txt" -> parseTrips(zipIn, nextTripToRoute, nextTripMetaById, nextTripIdsByRouteId);
                     case "stop_times.txt" -> parseStopTimes(zipIn, rawStopTimesByTrip);
+                    case "shapes.txt" -> parseShapes(zipIn, rawPointsByShapeId);
                     default -> {}
                 }
                 zipIn.closeEntry();
@@ -81,6 +86,16 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
             nextOrderedStopsByTrip.put(entry.getKey(), sortedStops);
         }
         rawStopTimesByTrip.clear();
+
+        Map<String, List<GeoPointDto>> nextPointsByShapeId = new HashMap<>(rawPointsByShapeId.size());
+        for (var entry : rawPointsByShapeId.entrySet()) {
+            List<GeoPointDto> sortedPoints = entry.getValue().stream()
+                    .sorted(Comparator.comparingInt(ShapePointEntry::sequence))
+                    .map(ShapePointEntry::point)
+                    .toList();
+            nextPointsByShapeId.put(entry.getKey(), sortedPoints);
+        }
+        rawPointsByShapeId.clear();
 
         List<RouteDto> sortedRoutes = nextRoutesById.values().stream()
                 .sorted(Comparator.comparing(r -> nonNullOrEmpty(r.routeShortName()), String.CASE_INSENSITIVE_ORDER))
@@ -98,18 +113,94 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
                 .collect(java.util.stream.Collectors.toUnmodifiableMap(
                         Map.Entry::getKey, e -> List.copyOf(e.getValue())));
 
+        Map<String, List<String>> immutableTripIdsByRoute = nextTripIdsByRouteId.entrySet().stream()
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                        Map.Entry::getKey, e -> List.copyOf(e.getValue())));
+
         CatalogSnapshot nextSnapshot = new CatalogSnapshot(
                 Map.copyOf(nextRouteIdByShort),
                 Map.copyOf(nextShortByRouteId),
+                Map.copyOf(nextRoutesById),
+                Map.copyOf(nextStopsById),
                 sortedRoutes,
                 sortedStops,
                 sortedDeduplicatedStops,
                 Map.copyOf(nextGroupKeyByStopId),
                 immutableStopIdsByGroupKey,
                 Map.copyOf(nextTripToRoute),
-                Map.copyOf(nextOrderedStopsByTrip));
+                Map.copyOf(nextTripMetaById),
+                immutableTripIdsByRoute,
+                Map.copyOf(nextOrderedStopsByTrip),
+                Map.copyOf(nextPointsByShapeId));
 
         snapshotRef.set(nextSnapshot);
+    }
+
+    @Override
+    public RouteGeometryDto getRouteGeometry(String routeIdOrShortName) {
+        if (routeIdOrShortName == null || routeIdOrShortName.isBlank()) {
+            throw new RouteNotFoundException("Відсутній або некоректний ідентифікатор маршруту");
+        }
+        String trimmed = routeIdOrShortName.trim();
+        CatalogSnapshot snap = snapshotRef.get();
+
+        RouteDto route = snap.routesById().get(trimmed);
+        if (route == null) {
+            String resolvedId = snap.routeIdByShortName().get(normalizeKey(trimmed));
+            if (resolvedId != null) {
+                route = snap.routesById().get(resolvedId);
+            }
+        }
+        if (route == null) {
+            throw new RouteNotFoundException("Не було знайдено маршруту: " + trimmed);
+        }
+
+        List<String> routeTrips = snap.tripIdsByRouteId().getOrDefault(route.routeId(), List.of());
+        if (routeTrips.isEmpty()) {
+            return new RouteGeometryDto(route.routeId(), route.routeShortName(), route.routeLongName(), List.of());
+        }
+
+        Map<String, List<String>> tripsByDirection = new LinkedHashMap<>();
+        for (String tripId : routeTrips) {
+            TripMeta meta = snap.tripMetaById().get(tripId);
+            String dir = (meta != null
+                            && meta.directionId() != null
+                            && !meta.directionId().isBlank())
+                    ? meta.directionId()
+                    : "DEFAULT";
+            tripsByDirection.computeIfAbsent(dir, _ -> new ArrayList<>()).add(tripId);
+        }
+
+        List<RouteVariantGeometryDto> variants = new ArrayList<>(tripsByDirection.size());
+        for (var entry : tripsByDirection.entrySet()) {
+            String bestTripId = entry.getValue().stream()
+                    .max(Comparator.comparingInt(t -> snap.orderedStopIdsByTripId()
+                            .getOrDefault(t, List.of())
+                            .size()))
+                    .orElseThrow();
+
+            List<StopDto> stops = snap.orderedStopIdsByTripId().getOrDefault(bestTripId, List.of()).stream()
+                    .map(snap.stopsById()::get)
+                    .filter(Objects::nonNull)
+                    .toList();
+
+            TripMeta meta = snap.tripMetaById().get(bestTripId);
+            String shapeId = meta != null ? meta.shapeId() : null;
+
+            List<GeoPointDto> shapePoints =
+                    (shapeId != null) ? snap.pointsByShapeId().getOrDefault(shapeId, List.of()) : List.of();
+
+            List<GeoPointDto> polyline = !shapePoints.isEmpty()
+                    ? shapePoints
+                    : stops.stream()
+                            .filter(s -> s.lat() != null && s.lon() != null)
+                            .map(s -> new GeoPointDto(s.lat(), s.lon()))
+                            .toList();
+
+            variants.add(new RouteVariantGeometryDto(entry.getKey(), bestTripId, shapeId, stops, polyline));
+        }
+
+        return new RouteGeometryDto(route.routeId(), route.routeShortName(), route.routeLongName(), variants);
     }
 
     @Override
@@ -131,6 +222,7 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
         return findStops(query, true);
     }
 
+    @Override
     public List<StopDto> findStops(String query, boolean deduplicateByName) {
         CatalogSnapshot snapshot = snapshotRef.get();
         List<StopDto> stops = deduplicateByName ? snapshot.deduplicatedStops() : snapshot.stops();
@@ -150,6 +242,10 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
         }
         String cleanId = stopId.trim();
         CatalogSnapshot snapshot = snapshotRef.get();
+        if (!snapshot.stopsById().containsKey(cleanId)
+                && !snapshot.groupKeyByStopId().containsKey(cleanId)) {
+            throw new StopNotFoundException("Не було знайдено зупинки з id: " + cleanId);
+        }
         String groupKey = snapshot.groupKeyByStopId().get(cleanId);
         if (groupKey == null || groupKey.isBlank()) {
             return Set.of(cleanId);
@@ -164,27 +260,42 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
     }
 
     @Override
-    public Optional<String> findRouteIdByShortName(String routeShortName) {
+    public String findRouteIdByShortName(String routeShortName) {
         if (routeShortName == null || routeShortName.isBlank()) {
-            return Optional.empty();
+            throw new RouteNotFoundException("Відсутній або некоректний короткий номер маршруту");
         }
-        return Optional.ofNullable(snapshotRef.get().routeIdByShortName().get(normalizeKey(routeShortName)));
+        String clean = routeShortName.trim();
+        String routeId = snapshotRef.get().routeIdByShortName().get(normalizeKey(clean));
+        if (routeId == null) {
+            throw new RouteNotFoundException("Не було знайдено маршруту з номером: " + clean);
+        }
+        return routeId;
     }
 
     @Override
-    public Optional<String> findRouteShortNameByRouteId(String routeId) {
+    public String findRouteShortNameByRouteId(String routeId) {
         if (routeId == null || routeId.isBlank()) {
-            return Optional.empty();
+            throw new RouteNotFoundException("Відсутній або некоректний id маршруту");
         }
-        return Optional.ofNullable(snapshotRef.get().shortNameByRouteId().get(routeId.trim()));
+        String clean = routeId.trim();
+        String shortName = snapshotRef.get().shortNameByRouteId().get(clean);
+        if (shortName == null) {
+            throw new RouteNotFoundException("Не було знайдено маршруту з id: " + clean);
+        }
+        return shortName;
     }
 
     @Override
-    public Optional<String> findRouteIdByTripId(String tripId) {
+    public String findRouteIdByTripId(String tripId) {
         if (tripId == null || tripId.isBlank()) {
-            return Optional.empty();
+            throw new RouteNotFoundException("Відсутній або некоректний id рейсу");
         }
-        return Optional.ofNullable(snapshotRef.get().routeIdByTripId().get(tripId.trim()));
+        String clean = tripId.trim();
+        String routeId = snapshotRef.get().routeIdByTripId().get(clean);
+        if (routeId == null) {
+            throw new RouteNotFoundException("Не було знайдено маршруту для рейсу: " + clean);
+        }
+        return routeId;
     }
 
     @Override
@@ -287,7 +398,12 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
         }
     }
 
-    private void parseTrips(InputStream in, Map<String, String> tripToRoute) throws IOException {
+    private void parseTrips(
+            InputStream in,
+            Map<String, String> tripToRoute,
+            Map<String, TripMeta> tripMetaById,
+            Map<String, List<String>> tripIdsByRouteId)
+            throws IOException {
         BufferedReader reader = utf8Reader(in);
         String headerLine = reader.readLine();
         if (headerLine == null) {
@@ -296,6 +412,8 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
         Map<String, Integer> cols = indexColumns(headerLine);
         int routeIdIdx = requireCol(cols, "route_id", "trips.txt");
         int tripIdIdx = requireCol(cols, "trip_id", "trips.txt");
+        int directionIdx = cols.getOrDefault("direction_id", -1);
+        int shapeIdx = cols.getOrDefault("shape_id", -1);
 
         String line;
         while ((line = reader.readLine()) != null) {
@@ -306,7 +424,16 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
             String tripId = blankToNull(getCol(row, tripIdIdx));
             String routeId = blankToNull(getCol(row, routeIdIdx));
             if (tripId != null && routeId != null) {
+                String directionId = blankToNull(getCol(row, directionIdx));
+                String shapeId = blankToNull(getCol(row, shapeIdx));
+
                 tripToRoute.put(tripId, routeId);
+                tripMetaById.put(tripId, new TripMeta(routeId, directionId, shapeId));
+                tripIdsByRouteId.computeIfAbsent(routeId, _ -> new ArrayList<>());
+                List<String> routeTrips = tripIdsByRouteId.get(routeId);
+                if (!routeTrips.contains(tripId)) {
+                    routeTrips.add(tripId);
+                }
             }
         }
     }
@@ -334,6 +461,36 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
             if (tripId != null && stopId != null && seqRaw != null) {
                 int seq = Integer.parseInt(seqRaw);
                 rawByTrip.computeIfAbsent(tripId, _ -> new ArrayList<>()).add(new StopTimeEntry(stopId, seq));
+            }
+        }
+    }
+
+    private void parseShapes(InputStream in, Map<String, List<ShapePointEntry>> rawByShapeId) throws IOException {
+        BufferedReader reader = utf8Reader(in);
+        String headerLine = reader.readLine();
+        if (headerLine == null) {
+            return;
+        }
+        Map<String, Integer> cols = indexColumns(headerLine);
+        int shapeIdIdx = requireCol(cols, "shape_id", "shapes.txt");
+        int latIdx = requireCol(cols, "shape_pt_lat", "shapes.txt");
+        int lonIdx = requireCol(cols, "shape_pt_lon", "shapes.txt");
+        int seqIdx = requireCol(cols, "shape_pt_sequence", "shapes.txt");
+
+        String line;
+        while ((line = reader.readLine()) != null) {
+            if (line.isBlank()) {
+                continue;
+            }
+            List<String> row = splitCsvLine(line);
+            String shapeId = blankToNull(getCol(row, shapeIdIdx));
+            Double lat = parseNullableDouble(getCol(row, latIdx));
+            Double lon = parseNullableDouble(getCol(row, lonIdx));
+            Integer seq = parseNullableInt(getCol(row, seqIdx));
+            if (shapeId != null && lat != null && lon != null && seq != null) {
+                rawByShapeId
+                        .computeIfAbsent(shapeId, _ -> new ArrayList<>())
+                        .add(new ShapePointEntry(new GeoPointDto(lat, lon), seq));
             }
         }
     }
@@ -444,21 +601,31 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
         return fields;
     }
 
+    private record TripMeta(String routeId, String directionId, String shapeId) {}
+
     private record StopTimeEntry(String stopId, int stopSequence) {}
+
+    private record ShapePointEntry(GeoPointDto point, int sequence) {}
 
     private record CatalogSnapshot(
             Map<String, String> routeIdByShortName,
             Map<String, String> shortNameByRouteId,
+            Map<String, RouteDto> routesById,
+            Map<String, StopDto> stopsById,
             List<RouteDto> routes,
             List<StopDto> stops,
             List<StopDto> deduplicatedStops,
             Map<String, String> groupKeyByStopId,
             Map<String, List<String>> stopIdsByGroupKey,
             Map<String, String> routeIdByTripId,
-            Map<String, List<String>> orderedStopIdsByTripId) {
+            Map<String, TripMeta> tripMetaById,
+            Map<String, List<String>> tripIdsByRouteId,
+            Map<String, List<String>> orderedStopIdsByTripId,
+            Map<String, List<GeoPointDto>> pointsByShapeId) {
         static CatalogSnapshot empty() {
             return new CatalogSnapshot(
-                    Map.of(), Map.of(), List.of(), List.of(), List.of(), Map.of(), Map.of(), Map.of(), Map.of());
+                    Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of(), Map.of(), Map.of(),
+                    Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
         }
     }
 }

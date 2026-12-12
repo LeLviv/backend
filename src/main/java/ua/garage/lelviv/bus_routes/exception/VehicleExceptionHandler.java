@@ -30,4 +30,15 @@ public class VehicleExceptionHandler {
         return problemDetailFactory.create(
                 HttpStatus.NOT_FOUND, "Vehicle Not Found", "/vehicle-not-found", ex.getMessage());
     }
+
+    @ExceptionHandler(RouteNotFoundException.class)
+    public ProblemDetail handleRouteNotFoundException(RouteNotFoundException ex) {
+        return problemDetailFactory.create(
+                HttpStatus.NOT_FOUND, "Route Not Found", "/route-not-found", ex.getMessage());
+    }
+
+    @ExceptionHandler(StopNotFoundException.class)
+    public ProblemDetail handleStopNotFoundException(StopNotFoundException ex) {
+        return problemDetailFactory.create(HttpStatus.NOT_FOUND, "Stop Not Found", "/stop-not-found", ex.getMessage());
+    }
 }
