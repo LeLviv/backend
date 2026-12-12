@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ua.garage.lelviv.bus_routes.catalog.GtfsCatalogDirectory;
+import ua.garage.lelviv.bus_routes.entity.GtfsStaticStatusDto;
 import ua.garage.lelviv.bus_routes.entity.RouteDto;
 import ua.garage.lelviv.bus_routes.entity.RouteGeometryDto;
 import ua.garage.lelviv.bus_routes.entity.StopDto;
@@ -30,5 +31,10 @@ public class GtfsCatalogController {
     public ResponseEntity<List<StopDto>> getStops(
             @RequestParam(required = false) String query, @RequestParam(defaultValue = "true") boolean deduplicate) {
         return ResponseEntity.ok(catalogDirectory.findStops(query, deduplicate));
+    }
+
+    @GetMapping("/static/status")
+    public ResponseEntity<GtfsStaticStatusDto> getStaticStatus() {
+        return ResponseEntity.ok(catalogDirectory.getStaticStatus());
     }
 }

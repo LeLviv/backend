@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -30,6 +32,7 @@ import ua.garage.lelviv.bus_routes.exception.StopNotFoundException;
 public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCatalogDirectory, GtfsStopGroupLookup {
 
     private final AtomicReference<CatalogSnapshot> snapshotRef = new AtomicReference<>(CatalogSnapshot.empty());
+    private final Clock clock;
 
     public void loadFromZip(Resource resource) throws IOException {
         if (resource == null || !resource.exists()) {
@@ -85,7 +88,6 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
                     .toList();
             nextOrderedStopsByTrip.put(entry.getKey(), sortedStops);
         }
-        rawStopTimesByTrip.clear();
 
         Map<String, List<GeoPointDto>> nextPointsByShapeId = new HashMap<>(rawPointsByShapeId.size());
         for (var entry : rawPointsByShapeId.entrySet()) {
@@ -95,7 +97,6 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
                     .toList();
             nextPointsByShapeId.put(entry.getKey(), sortedPoints);
         }
-        rawPointsByShapeId.clear();
 
         List<RouteDto> sortedRoutes = nextRoutesById.values().stream()
                 .sorted(Comparator.comparing(r -> nonNullOrEmpty(r.routeShortName()), String.CASE_INSENSITIVE_ORDER))
@@ -117,7 +118,10 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
                 .collect(java.util.stream.Collectors.toUnmodifiableMap(
                         Map.Entry::getKey, e -> List.copyOf(e.getValue())));
 
+        Instant loadedAt = clock.instant();
+
         CatalogSnapshot nextSnapshot = new CatalogSnapshot(
+                loadedAt,
                 Map.copyOf(nextRouteIdByShort),
                 Map.copyOf(nextShortByRouteId),
                 Map.copyOf(nextRoutesById),
@@ -134,6 +138,15 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
                 Map.copyOf(nextPointsByShapeId));
 
         snapshotRef.set(nextSnapshot);
+    }
+
+    public GtfsStaticStatusDto getStaticStatus() {
+        CatalogSnapshot snap = snapshotRef.get();
+        return new GtfsStaticStatusDto(
+                snap.loadedAt() != null,
+                snap.loadedAt(),
+                snap.routes().size(),
+                snap.stops().size());
     }
 
     @Override
@@ -608,6 +621,7 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
     private record ShapePointEntry(GeoPointDto point, int sequence) {}
 
     private record CatalogSnapshot(
+            Instant loadedAt,
             Map<String, String> routeIdByShortName,
             Map<String, String> shortNameByRouteId,
             Map<String, RouteDto> routesById,
@@ -624,7 +638,7 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
             Map<String, List<GeoPointDto>> pointsByShapeId) {
         static CatalogSnapshot empty() {
             return new CatalogSnapshot(
-                    Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of(), Map.of(), Map.of(),
+                    null, Map.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(), List.of(), Map.of(), Map.of(),
                     Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
         }
     }
