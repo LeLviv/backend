@@ -34,8 +34,9 @@ public class DayPlanService {
 
         LocalDateTime from = dayPlanRequest.time().truncatedTo(ChronoUnit.HOURS);
         LocalDateTime to = dayPlanRequest.time().toLocalDate().atTime(LocalTime.MAX);
-        List<EventResponse> events =
-                eventService.getEvents(null, null, from, to, false, false, 0, 20).getContent();
+        List<EventResponse> events = eventService
+                .getEvents(null, null, from, to, false, false, 0, 20)
+                .getContent();
         return buildPrompt(dayPlanRequest, forecast, events);
     }
 
