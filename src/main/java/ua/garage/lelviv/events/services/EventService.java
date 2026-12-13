@@ -31,17 +31,19 @@ public class EventService {
     private final FileUploadService fileUploadService;
     private final TransactionTemplate transactionTemplate;
     private final EventEmbeddingService eventEmbeddingService;
+    private final EventCategoryService eventCategoryService;
 
     @Transactional(readOnly = true)
     public Page<EventResponse> getEvents(
             String title,
+            String category,
             LocalDateTime from,
             LocalDateTime to,
             boolean freeOnly,
             boolean upcomingOnly,
             int page,
             int size) {
-        Specification<Event> spec = EventSpecification.withFilters(title, from, to, freeOnly, upcomingOnly);
+        Specification<Event> spec = EventSpecification.withFilters(title, category, from, to, freeOnly, upcomingOnly);
         Pageable pageable = PageRequest.of(
                 page, size, Sort.by("eventStart").ascending().and(Sort.by("id").ascending()));
         return eventRepository.findAll(spec, pageable).map(this::toResponse);
@@ -104,6 +106,7 @@ public class EventService {
 
     public EventResponse createEvent(EventRequest request, MultipartFile thumbnail) {
         validateDates(request);
+        eventCategoryService.validateCategory(request.getCategory());
         Event draft = new Event();
         applyRequest(draft, request);
         final float[] embedding = computeEmbeddingSafely(draft);
@@ -126,6 +129,7 @@ public class EventService {
 
     public EventResponse updateEvent(Long id, EventRequest request, MultipartFile thumbnail) {
         validateDates(request);
+        eventCategoryService.validateCategory(request.getCategory());
         if (!eventRepository.existsById(id)) {
             throw new EventNotFoundException(id);
         }
