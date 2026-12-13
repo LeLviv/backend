@@ -36,6 +36,24 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 app:
+  vehicle:
+    provider:
+      base-url: "http://track.ua-gis.com/gtfs/lviv/vehicle_position"
+      connect-timeout: 5s
+      read-timeout: 1m
+
+    static:
+      archive: ${GTFS_STATIC_ARCHIEVE:file:data/vehicle/static.zip}
+      download-url: "http://track.ua-gis.com/gtfs/lviv/static.zip"
+      refresh-interval: ${GTFS_STATIC_REFRESH_INTERVAL:12h}
+      initial-delay: ${GTFS_STATIC_INITIAL_DELAY:15s}
+      fail-fast-on-startup: true
+      connect-timeout: 10s
+      read-timeout: 2m
+
+    base:
+      max-stale-age: ${VEHICLE_MAX_STALE_AGE:15s}
+
   exception:
     base-errors-url: ${BASE_ERRORS_URL:https://lelviv.pp.ua/errors}
 
