@@ -190,9 +190,7 @@ public class VehiclePositionService {
     }
 
     private List<VehicleFeedDto.VehiclePositionDto> currentSnapshot() {
-        List<VehicleFeedDto.VehiclePositionDto> vehicles =
-                vehiclePositionsCache.get(VehicleCacheConfig.VEHICLES_CACHE_KEY, _ -> fetchAndMapVehicles());
-        return vehicles != null ? vehicles : List.of();
+        return vehiclePositionsCache.get(VehicleCacheConfig.VEHICLES_CACHE_KEY, _ -> fetchAndMapVehicles());
     }
 
     private List<VehicleFeedDto.VehiclePositionDto> fetchAndMapVehicles() {

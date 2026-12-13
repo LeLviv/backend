@@ -523,8 +523,19 @@ public class GtfsStaticCatalogService implements GtfsRouteFilterLookup, GtfsCata
         if (stopName == null) {
             return null;
         }
-        String stripped = stopName.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim();
-        return stripped.isEmpty() ? stopName : stripped;
+
+        String trimmed = stopName.trim();
+        if (!trimmed.endsWith(")")) {
+            return trimmed.isEmpty() ? stopName : trimmed;
+        }
+
+        int openIdx = trimmed.lastIndexOf('(');
+        if (openIdx < 0) {
+            return stopName;
+        }
+
+        String beforeOpen = trimmed.substring(0, openIdx).trim();
+        return beforeOpen.isEmpty() ? stopName : beforeOpen;
     }
 
     private BufferedReader utf8Reader(InputStream in) {
