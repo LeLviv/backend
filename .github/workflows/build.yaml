@@ -69,7 +69,7 @@ jobs:
       - name: Build container (${{ matrix.arch }})
         run: |
           FORMATTED_LABELS=$(echo "${{ steps.meta.outputs.labels }}" | tr '\n' ' ')
-          ./gradlew bootBuildImage --imageName=backend:latest --environment="BP_IMAGE_LABELS=$FORMATTED_LABELS"
+          ./gradlew --init-script .github/gradle/maven-mirror.init.gradle bootBuildImage --imageName=backend:latest --environment="BP_IMAGE_LABELS=$FORMATTED_LABELS"
 
       - name: Push architecture-specific image (${{ matrix.arch }})
         run: |
