@@ -16,7 +16,7 @@ import ua.garage.lelviv.vehicle.util.LicensePlateNormalizer;
 
 @Service
 @RequiredArgsConstructor
-public class VehicleService {
+public class UserVehicleService {
 
     private static final int MAX_VEHICLES_PER_USER = 10;
 
@@ -63,6 +63,13 @@ public class VehicleService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
 
         vehicleRepository.delete(vehicle);
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> getUserLicensePlates(Long userId) {
+        return vehicleRepository.findAllByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(UserVehicle::getLicensePlate)
+                .toList();
     }
 
     private String normalizePlateOrThrow(String rawPlate) {
