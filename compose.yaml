@@ -21,6 +21,7 @@ services:
       AI_EMBEDDING_PORT: ${AI_EMBEDDING_PORT:-11434}
       AI_EMBEDDINGS_MOCK: ${AI_EMBEDDINGS_MOCK:-false}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-mock-gemini-api-key}
+      MONOBANK_WEBHOOK_URL: ${MONOBANK_WEBHOOK_URL:-http://localhost:8080/api/v1/payments/webhooks/monobank}
     ports:
       - "${SERVER_HOST:-127.0.0.1}:${SERVER_PORT:-8080}:8080"
     depends_on:

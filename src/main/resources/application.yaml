@@ -171,7 +171,7 @@ app:
       base-url: "https://api.monobank.ua"
       token: ${MONOBANK_TOKEN:}
       redirect-url: ${MONOBANK_REDIRECT_URL:http://localhost:3333/payment/result}
-      webhook-url: ${MONOBANK_WEBHOOK_URL:}
+      webhook-url: ${MONOBANK_WEBHOOK_URL}
 
 resilience4j:
   circuitbreaker:
