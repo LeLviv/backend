@@ -10,19 +10,59 @@ on:
 jobs:
   scan_trivy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      TRIVY_SKIP_VERSION_CHECK: "true"
     steps:
-      - name: Scan image with Trivy
+      - name: Scan image with Trivy (SARIF)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: "${{ inputs.image-ref }}"
+          format: "sarif"
+          output: "trivy-results.sarif"
+          limit-severities-for-sarif: true
+          exit-code: "0"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"
+
+      - name: Upload Trivy scan results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: "trivy-results.sarif"
+
+      - name: Scan image with Trivy (table)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "${{ inputs.image-ref }}"
           format: "table"
+          output: "trivy-report.txt"
           exit-code: "1"
           ignore-unfixed: true
           vuln-type: "os,library"
           severity: "CRITICAL,HIGH"
+
+      - name: Print Trivy report and publish to Summary
+        if: always()
+        run: |
+          if [[ -s trivy-report.txt ]]; then
+            cat trivy-report.txt
+            {
+              echo "### Trivy Security Scan"
+              echo "<details><summary>Click to expand</summary>"
+              echo ""
+              echo '```text'
+              cat trivy-report.txt
+              echo '```'
+              echo "</details>"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload Trivy artifact
         if: "!cancelled()"
         uses: actions/upload-artifact@v6
         with:
           name: trivy-report
+          path: trivy-report.txt
