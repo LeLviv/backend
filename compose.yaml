@@ -10,6 +10,8 @@ services:
       S3_ENDPOINT: http://rustfs:9000
       S3_PRESIGNED_ENDPOINT: ${S3_PRESIGNED_ENDPOINT:-http://127.0.0.1:9000}
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://127.0.0.1:9000/lelviv}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-lelvivadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-lelvivadmin}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-lelviv}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-lelviv}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-lelviv}
@@ -18,6 +20,7 @@ services:
       AI_EMBEDDING_URL: ${AI_EMBEDDING_URL:-http://host.docker.internal:${AI_EMBEDDING_PORT:-11434}}
       AI_EMBEDDING_PORT: ${AI_EMBEDDING_PORT:-11434}
       AI_EMBEDDINGS_MOCK: ${AI_EMBEDDINGS_MOCK:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-mock-gemini-api-key}
     ports:
       - "${SERVER_HOST:-127.0.0.1}:${SERVER_PORT:-8080}:8080"
     depends_on:
@@ -29,6 +32,8 @@ services:
       - db
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    tmpfs:
+      - /workspace/data:mode=1777,size=32m
     restart: unless-stopped
     stop_grace_period: 35s
   admin-web:
