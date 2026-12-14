@@ -19,6 +19,7 @@ jobs:
   build_container_job:
     strategy:
       fail-fast: true
+      max-parallel: 1
       matrix:
         include:
           - arch: amd64
