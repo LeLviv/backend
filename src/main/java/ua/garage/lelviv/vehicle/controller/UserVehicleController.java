@@ -10,14 +10,14 @@ import org.springframework.web.bind.annotation.*;
 import ua.garage.lelviv.authorization.entities.User;
 import ua.garage.lelviv.vehicle.dto.AddVehicleRequest;
 import ua.garage.lelviv.vehicle.dto.VehicleResponse;
-import ua.garage.lelviv.vehicle.service.VehicleService;
+import ua.garage.lelviv.vehicle.service.UserVehicleService;
 
 @RestController
 @RequestMapping("/api/v1/vehicles")
 @RequiredArgsConstructor
-public class VehicleController {
+public class UserVehicleController {
 
-    private final VehicleService vehicleService;
+    private final UserVehicleService vehicleService;
 
     @GetMapping
     public List<VehicleResponse> getMyVehicles(@AuthenticationPrincipal User currentUser) {
