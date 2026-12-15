@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - develop
   workflow_dispatch:
     inputs:
       version:
@@ -16,11 +17,18 @@ env:
 
 jobs:
   build_container_job:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
 
-    outputs:
-      full_image_ref: ${{ steps.set_image_ref.outputs.image_ref }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
 
     permissions:
       contents: read
@@ -48,6 +56,49 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set image name
+        run: |
+          NAME="${GITHUB_REPOSITORY,,}"
+          if [ "$GITHUB_REF" = "refs/heads/main" ] ; then NAME="$NAME/prod"; fi
+          echo "IMAGE_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Extract metadata for Docker
+        id: meta
+        uses: docker/metadata-action@9ec57ed1fcdbf14dcef7dfbe97b2010124a938b7
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+
+      - name: Build container (${{ matrix.arch }})
+        run: |
+          FORMATTED_LABELS=$(echo "${{ steps.meta.outputs.labels }}" | tr '\n' ' ')
+          ./gradlew --init-script .github/gradle/maven-mirror.init.gradle bootBuildImage --imageName=backend:latest --environment="BP_IMAGE_LABELS=$FORMATTED_LABELS"
+
+      - name: Push architecture-specific image (${{ matrix.arch }})
+        run: |
+          ARCH_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-${{ matrix.arch }}"
+          docker tag backend:latest "$ARCH_IMAGE"
+          docker push "$ARCH_IMAGE"
+
+  merge_manifest:
+    needs: build_container_job
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    outputs:
+      full_image_ref: ${{ steps.set_image_ref.outputs.image_ref }}:${{ steps.meta.outputs.version }}
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Log in to container registry
+        uses: docker/login-action@65b78e6e13532edd9afa3aa52ac7964289d1a9c1
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set image name
         id: set_image_ref
         run: |
           NAME="${GITHUB_REPOSITORY,,}"
@@ -62,27 +113,30 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=sha,prefix=,format=short
+            type=raw,value=develop,enable=${{ github.ref == 'refs/heads/develop' }}
             type=ref,event=pr
             type=semver,pattern={{version}}
             type=raw,value=${{ inputs.version }},enable=${{ inputs.version != '' }}
 
-      - name: Build container
-        run: |
-          FORMATTED_LABELS=$(echo "${{ steps.meta.outputs.labels }}" | tr '\n' ' ')
-          ./gradlew bootBuildImage --imageName=backend:latest --environment="BP_IMAGE_LABELS=$FORMATTED_LABELS"
-
-      - name: Add tags to image and push
+      - name: Create and push multi-arch manifest
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
+          TAG_ARGS=()
           while IFS= read -r tag; do
             if [ -n "$tag" ]; then
-              docker tag backend:latest "${tag}"
+              TAG_ARGS+=(-t "$tag")
             fi
           done <<< "$TAGS"
-          docker push --all-tags "${{env.REGISTRY}}/${{env.IMAGE_NAME}}"
+          docker buildx imagetools create "${TAG_ARGS[@]}" \
+            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-amd64" \
+            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-arm64"
+
   scan:
-    needs: build_container_job
+    needs: merge_manifest
+    permissions:
+      contents: read
+      security-events: write
     uses: ./.github/workflows/trivy-scan.yaml
     with:
-      image-ref: "${{ needs.build_container_job.outputs.full_image_ref }}"
+      image-ref: "${{ needs.merge_manifest.outputs.full_image_ref }}"

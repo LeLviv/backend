@@ -26,7 +26,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
       - name: Run tests with JaCoCo (Gradle)
-        run: ./gradlew test jacocoTestReport
+        run: ./gradlew --init-script .github/gradle/maven-mirror.init.gradle test jacocoTestReport
 
       - name: Upload coverage report to Codecov
         if: ${{ !cancelled() }}

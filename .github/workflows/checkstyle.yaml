@@ -29,4 +29,4 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
       - name: Run style check with Spotless and Checkstyle
-        run: ./gradlew spotlessCheck checkstyleMain
+        run: ./gradlew --init-script .github/gradle/maven-mirror.init.gradle spotlessCheck checkstyleMain

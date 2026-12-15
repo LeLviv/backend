@@ -1,0 +1,16 @@
+allprojects {
+    buildscript {
+        repositories {
+            maven {
+                name = 'GoogleMavenCentralMirror'
+                url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'GoogleMavenCentralMirror'
+            url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
+    }
+}

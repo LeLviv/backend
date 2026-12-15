@@ -8,7 +8,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -35,7 +34,6 @@ public class S3ClientConfig {
     }
 
     @Bean(destroyMethod = "close")
-    @Profile("local")
     @ConditionalOnProperty(prefix = "app.storage.s3.local", name = "endpoint")
     public S3Client localS3Client(S3Properties properties) {
         S3Properties.Local local = properties.local();
@@ -61,7 +59,6 @@ public class S3ClientConfig {
     }
 
     @Bean(destroyMethod = "close")
-    @Profile("local")
     @ConditionalOnProperty(prefix = "app.storage.s3.local", name = "endpoint")
     public S3Presigner localS3Presigner(S3Properties properties) {
         S3Properties.Local local = properties.local();
