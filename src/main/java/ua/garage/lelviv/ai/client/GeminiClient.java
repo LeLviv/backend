@@ -11,6 +11,7 @@ import ua.garage.lelviv.ai.config.GeminiProviderProperties;
 import ua.garage.lelviv.ai.entity.ChatResponse;
 import ua.garage.lelviv.ai.exception.AiServiceUnavailableException;
 
+import java.io.UncheckedIOException;
 import java.util.function.Consumer;
 
 @Slf4j
@@ -50,11 +51,21 @@ public class GeminiClient implements AiClient {
             CreateInteractionResponse response = client.interactions.create(CreateInteractionRequestBody.of(params));
 
             try (EventStream<InteractionSSEStreamEvent> stream = response.events()) {
-                for (InteractionSSEStreamEvent event : stream) {
-                    System.out.println(event);
+                for (InteractionSSEStreamEvent streamEvent : stream) {
+                    InteractionSSEEvent event = streamEvent.data().orElse(null);
+                    if (event instanceof StepDelta stepDelta) {
+                        StepDeltaData delta = stepDelta.delta().orElse(null);
+                        if (delta instanceof TextDelta textDelta) {
+                            textDelta.text()
+                                    .filter(text -> !text.isEmpty())
+                                    .ifPresent(onChunk);
+                        }
+                    }
                 }
             }
-
+        } catch (UncheckedIOException ex) {
+            log.debug("Client or stream I/O closed during Gemini stream", ex);
+            throw ex;
         } catch (Exception ex) {
             log.error("Failed to get response from Gemini interactions API", ex);
             throw new AiServiceUnavailableException();

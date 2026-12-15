@@ -78,7 +78,6 @@ public class OllamaAiClient implements AiClient {
                     continue;
                 }
 
-                System.err.println(line);
                 OllamaChatStreamChunk chunk = objectMapper.readValue(line, OllamaChatStreamChunk.class);
 
                 if (chunk.message() != null && chunk.message().content() != null && !chunk.message().content().isEmpty()) {
