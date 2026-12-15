@@ -1,0 +1,4 @@
+CREATE TABLE event_categories (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(256) NOT NULL UNIQUE
+);

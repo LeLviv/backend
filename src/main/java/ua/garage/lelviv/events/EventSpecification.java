@@ -11,12 +11,22 @@ public class EventSpecification {
     private static final char ESCAPE_CHAR = '\\';
 
     public static Specification<Event> withFilters(
-            String title, LocalDateTime from, LocalDateTime to, boolean freeOnly, boolean upcomingOnly) {
+            String title,
+            String category,
+            LocalDateTime from,
+            LocalDateTime to,
+            boolean freeOnly,
+            boolean upcomingOnly) {
         List<Specification<Event>> specs = new ArrayList<>();
 
         if (title != null && !title.isBlank()) {
             String pattern = "%" + escapeLikePattern(title.trim().toLowerCase()) + "%";
             specs.add((root, query, cb) -> cb.like(cb.lower(root.get("title")), pattern, ESCAPE_CHAR));
+        }
+
+        if (category != null && !category.isBlank()) {
+            String normalized = category.trim().toLowerCase();
+            specs.add((root, query, cb) -> cb.equal(cb.lower(root.get("category")), normalized));
         }
 
         if (from != null) {
