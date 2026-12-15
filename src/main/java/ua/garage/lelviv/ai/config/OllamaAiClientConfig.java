@@ -3,6 +3,10 @@ package ua.garage.lelviv.ai.config;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -17,11 +21,6 @@ import org.springframework.web.client.RestClient;
 import ua.garage.lelviv.ai.client.AiClient;
 import ua.garage.lelviv.ai.client.OllamaAiClient;
 import ua.garage.lelviv.ai.exception.AiServiceUnavailableException;
-
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 
 @Slf4j
 @Configuration
@@ -39,7 +38,7 @@ public class OllamaAiClientConfig {
         }
 
         RestClient.Builder builder = RestClient.builder()
-                .baseUrl(properties.baseUrl().toString())
+                .baseUrl(properties.baseUrl())
                 .requestFactory(requestFactory)
                 .defaultHeader("Accept", MediaType.APPLICATION_NDJSON_VALUE)
                 .defaultStatusHandler(HttpStatusCode::isError, (_, response) -> {
@@ -62,7 +61,10 @@ public class OllamaAiClientConfig {
     }
 
     @Bean
-    public AiClient ollamaAiClient(@Qualifier("ollamaRestClient") RestClient ollamaRestClient, ObjectMapper objectMapper, OllamaProviderProperties properties) {
+    public AiClient ollamaAiClient(
+            @Qualifier("ollamaRestClient") RestClient ollamaRestClient,
+            ObjectMapper objectMapper,
+            OllamaProviderProperties properties) {
         return new OllamaAiClient(ollamaRestClient, objectMapper, properties);
     }
 

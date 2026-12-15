@@ -6,14 +6,12 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.function.Consumer;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import ua.garage.lelviv.ai.entity.ChatResponse;
 import ua.garage.lelviv.ai.entity.DayPlanRequest;
 import ua.garage.lelviv.ai.entity.DayPlanResponse;
 import ua.garage.lelviv.events.entities.EventResponse;
-import ua.garage.lelviv.events.services.EventEmbeddingService;
 import ua.garage.lelviv.events.services.EventService;
 import ua.garage.lelviv.weather.WeatherService;
 import ua.garage.lelviv.weather.entity.WeatherHourlyDto;
@@ -43,7 +41,8 @@ public class DayPlanService {
         LocalDateTime from = dayPlanRequest.time().truncatedTo(ChronoUnit.HOURS);
         LocalDateTime to = dayPlanRequest.time().toLocalDate().atTime(LocalTime.MAX);
 
-        List<EventResponse> events = eventService.searchSimilarEvents(dayPlanRequest.query(), from, to, false, false, 10);
+        List<EventResponse> events =
+                eventService.searchSimilarEvents(dayPlanRequest.query(), from, to, false, false, 10);
         return buildPrompt(dayPlanRequest, forecast, events);
     }
 

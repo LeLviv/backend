@@ -1,9 +1,7 @@
 package ua.garage.lelviv.ai.config;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import java.time.Duration;
-
 @ConfigurationProperties("app.ai.base")
-public record AiBaseProperties(Duration streamTimeout) {
-}
+public record AiBaseProperties(Duration streamTimeout) {}

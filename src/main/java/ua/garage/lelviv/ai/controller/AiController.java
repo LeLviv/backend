@@ -1,6 +1,9 @@
 package ua.garage.lelviv.ai.controller;
 
 import jakarta.validation.Valid;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.concurrent.ExecutorService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -16,10 +19,6 @@ import ua.garage.lelviv.ai.entity.DayPlanResponse;
 import ua.garage.lelviv.ai.service.AiService;
 import ua.garage.lelviv.ai.service.DayPlanService;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.concurrent.ExecutorService;
-
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/ai")
@@ -28,6 +27,7 @@ public class AiController {
 
     @Qualifier("aiStreamExecutor")
     private final ExecutorService streamExecutor;
+
     private final AiService aiService;
     private final DayPlanService dayPlanService;
     private final AiBaseProperties properties;
@@ -98,9 +98,7 @@ public class AiController {
 
     private void sendChunk(SseEmitter emitter, String chunk) {
         try {
-            emitter.send(SseEmitter.event()
-                    .name("chunk")
-                    .data(chunk, MediaType.TEXT_PLAIN));
+            emitter.send(SseEmitter.event().name("chunk").data(chunk, MediaType.TEXT_PLAIN));
         } catch (IOException ex) {
             throw new UncheckedIOException("Failed to send SSE chunk to client", ex);
         }

@@ -5,14 +5,13 @@ import com.google.genai.gaos.models.interactions.*;
 import com.google.genai.gaos.models.operations.CreateInteractionRequestBody;
 import com.google.genai.gaos.models.operations.CreateInteractionResponse;
 import com.google.genai.gaos.utils.EventStream;
+import java.io.UncheckedIOException;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ua.garage.lelviv.ai.config.GeminiProviderProperties;
 import ua.garage.lelviv.ai.entity.ChatResponse;
 import ua.garage.lelviv.ai.exception.AiServiceUnavailableException;
-
-import java.io.UncheckedIOException;
-import java.util.function.Consumer;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -42,11 +41,12 @@ public class GeminiClient implements AiClient {
 
     public void askStream(String query, Consumer<String> onChunk) {
         try {
-            CreateModelInteraction params = CreateModelInteraction.builder()
-                    .model(properties.model())
-                    .input(InteractionsInput.of(query))
-                    .stream(true)
-                    .build();
+            CreateModelInteraction params =
+                    CreateModelInteraction.builder()
+                            .model(properties.model())
+                            .input(InteractionsInput.of(query))
+                            .stream(true)
+                            .build();
 
             CreateInteractionResponse response = client.interactions.create(CreateInteractionRequestBody.of(params));
 
@@ -56,9 +56,7 @@ public class GeminiClient implements AiClient {
                     if (event instanceof StepDelta stepDelta) {
                         StepDeltaData delta = stepDelta.delta().orElse(null);
                         if (delta instanceof TextDelta textDelta) {
-                            textDelta.text()
-                                    .filter(text -> !text.isEmpty())
-                                    .ifPresent(onChunk);
+                            textDelta.text().filter(text -> !text.isEmpty()).ifPresent(onChunk);
                         }
                     }
                 }

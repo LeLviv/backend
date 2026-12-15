@@ -1,6 +1,13 @@
 package ua.garage.lelviv.ai.client;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.function.Consumer;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,14 +18,6 @@ import ua.garage.lelviv.ai.entity.ChatResponse;
 import ua.garage.lelviv.ai.entity.OllamaChatRequest;
 import ua.garage.lelviv.ai.entity.OllamaChatStreamChunk;
 import ua.garage.lelviv.ai.exception.AiServiceUnavailableException;
-
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.function.Consumer;
 
 @Slf4j
 @Builder
@@ -52,7 +51,8 @@ public class OllamaAiClient implements AiClient {
                         .build())
                 .build();
 
-        ollamaRestClient.post()
+        ollamaRestClient
+                .post()
                 .uri("/api/chat")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(payload)
@@ -60,7 +60,6 @@ public class OllamaAiClient implements AiClient {
                     readStream(response.getBody(), onChunk);
                     return null;
                 });
-
     }
 
     private void readStream(InputStream body, Consumer<String> onChunk) {
@@ -70,7 +69,7 @@ public class OllamaAiClient implements AiClient {
         }
 
         try (InputStream stream = body;
-             BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
 
             String line;
             while ((line = reader.readLine()) != null) {
@@ -80,7 +79,9 @@ public class OllamaAiClient implements AiClient {
 
                 OllamaChatStreamChunk chunk = objectMapper.readValue(line, OllamaChatStreamChunk.class);
 
-                if (chunk.message() != null && chunk.message().content() != null && !chunk.message().content().isEmpty()) {
+                if (chunk.message() != null
+                        && chunk.message().content() != null
+                        && !chunk.message().content().isEmpty()) {
                     onChunk.accept(chunk.message().content());
                 }
 

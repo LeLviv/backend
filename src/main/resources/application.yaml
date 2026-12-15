@@ -73,7 +73,7 @@ app:
       api-key: ${OLLAMA_API_KEY}
       timeout: 60s
       generation:
-        temperature: 0.4
+        temperature: ${OLLAMA_GENERATION_TEMPERATURE:0.4}
         max-output-tokens: 1500
         thinking-enabled: false
 
