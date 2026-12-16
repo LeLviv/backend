@@ -11,20 +11,27 @@ jobs:
 
     permissions:
       contents: read
+      security-events: write
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Scan repository for leaks
-        uses: dortort/betterleaks-action@v0.1.0
+        uses: dortort/betterleaks-action@7ab9c5267cb893782d08eddb304cb4782d9df9dc # main (Betterleaks v2)
         id: betterleaks
         with:
-          version: "latest"
+          version: "v2.0.2"
           config: ".betterleaks.toml"
           redact: "true"
-          github-token: ""
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        if: "always()"
+        with:
+          sarif_file: ${{ steps.betterleaks.outputs.sarif-path }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
