@@ -1,7 +1,7 @@
-[extend]
-useDefault = true
-
 # Ignore placeholder credentials in .env.example
 filter = '''
 matchesAny(attributes["path"] ?? "", ['^\.env\.example$']) && finding.secret == "lelviv"
 '''
+
+[extend]
+useDefault = true
