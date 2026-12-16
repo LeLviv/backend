@@ -28,14 +28,15 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload SARIF to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v3
-        if: "always()"
+        uses: github/codeql-action/upload-sarif@v4
+        if: always() && steps.betterleaks.outputs.sarif-path != ''
         with:
           sarif_file: ${{ steps.betterleaks.outputs.sarif-path }}
+          category: betterleaks
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
-        if: "always()"
+        if: always() && steps.betterleaks.outputs.report-path != ''
         with:
           name: betterleaks-report
           path: ${{ steps.betterleaks.outputs.report-path }}
