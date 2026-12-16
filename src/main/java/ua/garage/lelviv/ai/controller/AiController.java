@@ -39,27 +39,8 @@ public class AiController {
 
     @PostMapping("/chat/stream")
     public SseEmitter streamAsk(@Valid @RequestBody ChatRequest request) {
-        SseEmitter emitter = new SseEmitter(properties.streamTimeout().toMillis());
-
-        emitter.onTimeout(() -> {
-            log.warn("Ai ask SSE stream timed out");
-            emitter.complete();
-        });
-        emitter.onError(ex -> log.debug("Ai ask SSE stream closed with error", ex));
-
-        streamExecutor.execute(() -> {
-            try {
-                aiService.askStream(request.query(), chunk -> sendChunk(emitter, chunk));
-                emitter.send(SseEmitter.event().name("done").data("[DONE]"));
-                emitter.complete();
-            } catch (UncheckedIOException ex) {
-                log.debug("Client disconnected during ai ask SSE stream", ex);
-                emitter.complete();
-            } catch (Exception ex) {
-                log.error("Failed to stream ai ask", ex);
-                emitter.completeWithError(ex);
-            }
-        });
+        SseEmitter emitter = createEmitter();
+        runSseStream(emitter, () -> aiService.askStream(request.query(), chunk -> sendChunk(emitter, chunk)));
 
         return emitter;
     }
@@ -71,27 +52,8 @@ public class AiController {
 
     @PostMapping(path = "/plan/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamPlan(@Valid @RequestBody DayPlanRequest request) {
-        SseEmitter emitter = new SseEmitter(properties.streamTimeout().toMillis());
-
-        emitter.onTimeout(() -> {
-            log.warn("Day plan SSE stream timed out");
-            emitter.complete();
-        });
-        emitter.onError(ex -> log.debug("Day plan SSE stream closed with error", ex));
-
-        streamExecutor.execute(() -> {
-            try {
-                dayPlanService.generatePlanStream(request, chunk -> sendChunk(emitter, chunk));
-                emitter.send(SseEmitter.event().name("done").data("[DONE]"));
-                emitter.complete();
-            } catch (UncheckedIOException ex) {
-                log.debug("Client disconnected during day plan SSE stream", ex);
-                emitter.complete();
-            } catch (Exception ex) {
-                log.error("Failed to stream day plan", ex);
-                emitter.completeWithError(ex);
-            }
-        });
+        SseEmitter emitter = createEmitter();
+        runSseStream(emitter, () -> dayPlanService.generatePlanStream(request, chunk -> sendChunk(emitter, chunk)));
 
         return emitter;
     }
@@ -102,5 +64,31 @@ public class AiController {
         } catch (IOException ex) {
             throw new UncheckedIOException("Failed to send SSE chunk to client", ex);
         }
+    }
+
+    private SseEmitter createEmitter() {
+        SseEmitter emitter = new SseEmitter(properties.streamTimeout().toMillis());
+        emitter.onTimeout(() -> {
+            log.warn("SSE stream timed out");
+            emitter.complete();
+        });
+        emitter.onError(ex -> log.debug("SSE stream closed with error", ex));
+        return emitter;
+    }
+
+    private void runSseStream(SseEmitter emitter, Runnable streamTask) {
+        streamExecutor.execute(() -> {
+            try {
+                streamTask.run();
+                emitter.send(SseEmitter.event().name("done").data("[DONE]"));
+                emitter.complete();
+            } catch (UncheckedIOException ex) {
+                log.debug("Client disconnected during SSE stream", ex);
+                emitter.complete();
+            } catch (Exception ex) {
+                log.error("Failed to stream SSE response", ex);
+                emitter.completeWithError(ex);
+            }
+        });
     }
 }
