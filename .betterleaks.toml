@@ -1,11 +1,7 @@
+# Ignore placeholder credentials in .env.example
+filter = '''
+matchesAny(attributes["path"] ?? "", [`^(?:\./)?\.env\.example$`]) && finding.secret == "lelviv"
+'''
+
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "Ignore placeholder credentials in .env.example"
-condition = "AND"
-paths = ['^\.env\.example$']
-regexTarget = "secret"
-regexes = [
-    '^lelviv$'
-]
