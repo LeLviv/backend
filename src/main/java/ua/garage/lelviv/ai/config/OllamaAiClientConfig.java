@@ -1,15 +1,12 @@
 package ua.garage.lelviv.ai.config;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -30,11 +27,19 @@ public class OllamaAiClientConfig {
 
     @Bean
     public RestClient ollamaRestClient(OllamaProviderProperties properties) {
+        return buildRestClient(properties);
+    }
+
+    static RestClient buildRestClient(OllamaProviderProperties properties) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        Duration timeout = properties.timeout();
-        if (timeout != null) {
-            requestFactory.setConnectTimeout(timeout);
-            requestFactory.setReadTimeout(timeout);
+        Duration connectTimeout =
+                properties.connectTimeout() != null ? properties.connectTimeout() : properties.timeout();
+        if (connectTimeout != null) {
+            requestFactory.setConnectTimeout(connectTimeout);
+        }
+        Duration readTimeout = properties.timeout();
+        if (readTimeout != null) {
+            requestFactory.setReadTimeout(readTimeout);
         }
 
         RestClient.Builder builder = RestClient.builder()
@@ -66,14 +71,5 @@ public class OllamaAiClientConfig {
             ObjectMapper objectMapper,
             OllamaProviderProperties properties) {
         return new OllamaAiClient(ollamaRestClient, objectMapper, properties);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    public ObjectMapper objectMapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        return mapper;
     }
 }

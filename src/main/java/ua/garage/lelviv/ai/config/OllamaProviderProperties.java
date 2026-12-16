@@ -13,6 +13,7 @@ public record OllamaProviderProperties(
         @NotNull @URL String baseUrl,
         @NotBlank String model,
         String apiKey,
+        Duration connectTimeout,
         @NotNull Duration timeout,
         Generation generation) {
     public record Generation(Double temperature, Integer maxOutputTokens, Boolean thinkingEnabled) {}

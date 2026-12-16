@@ -21,6 +21,10 @@ public class GeminiAiClientConfig {
 
     @Bean
     public Client client(GeminiProviderProperties properties) {
+        return buildClient(properties);
+    }
+
+    static Client buildClient(GeminiProviderProperties properties) {
         return Client.builder()
                 .httpOptions(HttpOptions.builder()
                         .timeout(Math.toIntExact(properties.timeout().toMillis()))
