@@ -1,6 +1,6 @@
 # Ignore placeholder credentials in .env.example
 filter = '''
-matchesAny(attributes["path"] ?? "", ['^\.env\.example$']) && finding.secret == "lelviv"
+matchesAny(attributes["path"] ?? "", [`^\.env\.example$`]) && finding.secret == "lelviv"
 '''
 
 [extend]
