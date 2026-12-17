@@ -5,6 +5,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ua.garage.lelviv.common.exception.ProblemDetailFactory;
@@ -17,7 +18,7 @@ public class AirRaidExceptionHandler {
     private final ProblemDetailFactory problemDetailFactory;
 
     @ExceptionHandler(AlertStatusUpdateException.class)
-    public ProblemDetail handleAlertStatusUpdateException(AlertStatusUpdateException ex) {
+    public ResponseEntity<ProblemDetail> handleAlertStatusUpdateException(AlertStatusUpdateException ex) {
         return problemDetailFactory.create(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "Air Raid Service Unavailable",
