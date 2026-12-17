@@ -1,5 +1,6 @@
 package ua.garage.lelviv.authorization.config;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -34,15 +35,16 @@ public class SecurityConfig {
         String[] publicEndpoints = publicEndpointsProperties.publicEndpoints().toArray(String[]::new);
 
         http.csrf(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(
-                        auth -> auth.requestMatchers("/api/v1/auth/**", "/api/v1/air-raid/**", "/api/v1/events/**")
-                                .permitAll()
-                                .requestMatchers(publicEndpoints)
-                                .permitAll()
-                                .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhooks/monobank")
-                                .permitAll()
-                                .anyRequest()
-                                .authenticated())
+                .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR)
+                        .permitAll()
+                        .requestMatchers("/api/v1/auth/**", "/api/v1/air-raid/**", "/api/v1/events/**")
+                        .permitAll()
+                        .requestMatchers(publicEndpoints)
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhooks/monobank")
+                        .permitAll()
+                        .anyRequest()
+                        .authenticated())
                 .exceptionHandling(handling ->
                         handling.authenticationEntryPoint(authEntryPoint).accessDeniedHandler(accessDeniedHandler))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

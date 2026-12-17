@@ -85,6 +85,9 @@ app:
     embeddings:
       mock: ${AI_EMBEDDINGS_MOCK:false}
 
+    prompts:
+      day-plan-system: classpath:prompts/day_plan_system.txt
+
   air-raid:
     time-zone: "Europe/Kyiv"
     send-notification-on-update: ${AUTOMATIC_NOTIFICATIONS:false}

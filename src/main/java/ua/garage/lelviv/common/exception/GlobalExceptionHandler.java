@@ -31,12 +31,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
         HttpStatus status = HttpStatus.resolve(statusCode.value());
         String title = status != null ? status.getReasonPhrase() : "HTTP Error";
-        ProblemDetail problemDetail = problemDetailFactory.create(
+        ProblemDetail problemDetail = problemDetailFactory.createDetail(
                 status != null ? status : HttpStatus.INTERNAL_SERVER_ERROR,
                 title,
                 "/errors/" + statusCode.value(),
                 title);
-        return ResponseEntity.status(statusCode).headers(headers).body(problemDetail);
+        return problemDetailFactory.toResponse(problemDetail, headers);
     }
 
     @Override
@@ -52,18 +52,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             errors.put(fieldName, errorMessage);
         });
 
-        ProblemDetail problemDetail = problemDetailFactory.create(
+        ProblemDetail problemDetail = problemDetailFactory.createDetail(
                 HttpStatus.BAD_REQUEST,
                 "Validation Failed",
                 "/validation-failed",
                 "Invalid request content. Please check the 'errors' field for details");
         problemDetail.setProperty("errors", errors);
 
-        return ResponseEntity.status(status).headers(headers).body(problemDetail);
+        return problemDetailFactory.toResponse(problemDetail, headers);
     }
 
     @ExceptionHandler(Exception.class)
-    protected ProblemDetail handleUncaughtException(Exception ex) {
+    protected ResponseEntity<ProblemDetail> handleUncaughtException(Exception ex) {
         return problemDetailFactory.create(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "Internal Server Error",

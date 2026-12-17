@@ -37,7 +37,7 @@ public class AiController {
         return ResponseEntity.ok(aiService.ask(request.query()));
     }
 
-    @PostMapping("/chat/stream")
+    @PostMapping(path = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamAsk(@Valid @RequestBody ChatRequest request) {
         SseEmitter emitter = createEmitter();
         runSseStream(emitter, () -> aiService.askStream(request.query(), chunk -> sendChunk(emitter, chunk)));
@@ -87,7 +87,12 @@ public class AiController {
                 emitter.complete();
             } catch (Exception ex) {
                 log.error("Failed to stream SSE response", ex);
-                emitter.completeWithError(ex);
+                try {
+                    emitter.send(SseEmitter.event().name("error").data("Stream error", MediaType.TEXT_PLAIN));
+                    emitter.complete();
+                } catch (IOException sendEx) {
+                    emitter.completeWithError(ex);
+                }
             }
         });
     }

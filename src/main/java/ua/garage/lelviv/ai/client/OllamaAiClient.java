@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import lombok.Builder;
@@ -29,21 +30,40 @@ public class OllamaAiClient implements AiClient {
     private final OllamaProviderProperties properties;
 
     @Override
-    public ChatResponse ask(String prompt) {
+    public ChatResponse ask(String userPrompt) {
         StringBuilder fullResponse = new StringBuilder();
-        askStream(prompt, fullResponse::append);
+        askStream(null, userPrompt, fullResponse::append);
         return new ChatResponse(fullResponse.toString());
     }
 
     @Override
-    public void askStream(String prompt, Consumer<String> onChunk) {
-        OllamaChatRequest payload = OllamaChatRequest.builder()
-                .model(properties.model())
-                .messages(List.of(OllamaChatRequest.Message.builder()
-                        .role("user")
-                        .content(prompt)
-                        .build()))
-                .stream(true)
+    public ChatResponse ask(String systemPrompt, String userPrompt) {
+        StringBuilder fullResponse = new StringBuilder();
+        askStream(systemPrompt, userPrompt, fullResponse::append);
+        return new ChatResponse(fullResponse.toString());
+    }
+
+    @Override
+    public void askStream(String userPrompt, Consumer<String> onChunk) {
+        askStream(null, userPrompt, onChunk);
+    }
+
+    @Override
+    public void askStream(String systemPrompt, String userPrompt, Consumer<String> onChunk) {
+        List<OllamaChatRequest.Message> messages = new ArrayList<>(2);
+        if (systemPrompt != null && !systemPrompt.isBlank()) {
+            messages.add(OllamaChatRequest.Message.builder()
+                    .role("system")
+                    .content(systemPrompt)
+                    .build());
+        }
+        messages.add(OllamaChatRequest.Message.builder()
+                .role("user")
+                .content(userPrompt)
+                .build());
+
+        OllamaChatRequest payload = OllamaChatRequest.builder().model(properties.model()).messages(messages).stream(
+                        true)
                 .think(properties.generation().thinkingEnabled())
                 .options(OllamaChatRequest.Options.builder()
                         .temperature(properties.generation().temperature())
