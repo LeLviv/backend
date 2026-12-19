@@ -11,7 +11,7 @@ import ua.garage.lelviv.fine.dto.FineResponse;
 import ua.garage.lelviv.fine.service.FineService;
 
 @RestController
-@RequestMapping("/api/v1/admin/fines")
+@RequestMapping("/api/admin/fines")
 @RequiredArgsConstructor
 @PreAuthorize("hasAuthority('ADMIN')")
 public class AdminFineController {
