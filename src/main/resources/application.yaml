@@ -71,6 +71,7 @@ app:
       base-url: ${OLLAMA_LLM_BASE_URL:http://localhost:11434}
       model: ${OLLAMA_MODEL:qwen3:8b}
       api-key: ${OLLAMA_API_KEY}
+      connect-timeout: ${OLLAMA_CONNECT_TIMEOUT:5s}
       timeout: 60s
       generation:
         temperature: ${OLLAMA_GENERATION_TEMPERATURE:0.4}
@@ -82,8 +83,19 @@ app:
       api-key: ${GEMINI_API_KEY}
       timeout: 60s
 
+    fallback:
+      circuit-breaker:
+        sliding-window-size: ${AI_FALLBACK_CB_SLIDING_WINDOW_SIZE:6}
+        failure-rate-threshold: ${AI_FALLBACK_CB_FAILURE_RATE_THRESHOLD:50}
+        wait-duration-in-open-state: ${AI_FALLBACK_CB_WAIT_DURATION:60s}
+        permitted-calls-in-half-open: ${AI_FALLBACK_CB_HALF_OPEN_CALLS:2}
+
     embeddings:
       mock: ${AI_EMBEDDINGS_MOCK:false}
+      provider: ${AI_EMBEDDINGS_PROVIDER:ollama}
+      gemini:
+        model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+        dimensions: ${GEMINI_EMBEDDING_DIMENSIONS:1024}
 
     prompts:
       day-plan-system: classpath:prompts/day_plan_system.txt
