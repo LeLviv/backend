@@ -103,14 +103,22 @@ public class SurveyService {
         Map<Long, Long> votesMap = voteCounts.stream()
                 .collect(Collectors.toMap(VoteCountProjection::getOptionId, VoteCountProjection::getVoteCount));
 
-        return mapToDto(survey, votesMap);
+        return mapToDto(survey, votesMap, null);
     }
 
     @Transactional(readOnly = true)
     public Page<SurveyResponseDto> getSurveys(int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("endTime").descending());
-        Page<Survey> surveyPage = surveyRepository.findAll(pageable);
+        return mapSurveyPage(surveyRepository.findAll(pageable), pageable, null);
+    }
 
+    @Transactional(readOnly = true)
+    public Page<SurveyResponseDto> getUserSurveys(Long userId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("endTime").descending());
+        return mapSurveyPage(surveyRepository.findVotedByUserId(userId, pageable), pageable, userId);
+    }
+
+    private Page<SurveyResponseDto> mapSurveyPage(Page<Survey> surveyPage, Pageable pageable, Long userId) {
         if (surveyPage.isEmpty()) {
             return Page.empty(pageable);
         }
@@ -125,9 +133,14 @@ public class SurveyService {
                         VoteCountProjection::getSurveyId,
                         Collectors.toMap(VoteCountProjection::getOptionId, VoteCountProjection::getVoteCount)));
 
+        Map<Long, Long> userVotesBySurvey = userId == null
+                ? Collections.emptyMap()
+                : voteRepository.findByUserIdAndSurveyIdIn(userId, surveyIds).stream()
+                        .collect(Collectors.toMap(Vote::getSurveyId, Vote::getOptionId));
+
         return surveyPage.map(survey -> {
             Map<Long, Long> optionVotes = votesBySurveyAndOption.getOrDefault(survey.getId(), Collections.emptyMap());
-            return mapToDto(survey, optionVotes);
+            return mapToDto(survey, optionVotes, userVotesBySurvey.get(survey.getId()));
         });
     }
 
@@ -149,7 +162,7 @@ public class SurveyService {
         survey.setEndTime(newTime);
     }
 
-    private SurveyResponseDto mapToDto(Survey survey, Map<Long, Long> votesMap) {
+    private SurveyResponseDto mapToDto(Survey survey, Map<Long, Long> votesMap, Long userChoice) {
         List<SurveyOptionDto> optionDtos = survey.getOptions().stream()
                 .map(opt -> SurveyOptionDto.builder()
                         .position(opt.getPosition())
@@ -170,6 +183,7 @@ public class SurveyService {
                 .startTime(survey.getStartTime())
                 .endTime(survey.getEndTime())
                 .surveyStatus(status)
+                .userChoice(userChoice)
                 .options(optionDtos)
                 .build();
     }
