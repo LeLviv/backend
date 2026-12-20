@@ -57,6 +57,12 @@ public class ComplaintsService {
     }
 
     @Transactional(readOnly = true)
+    public Page<ComplaintDto> getUserComplaints(String username, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return repository.findByAuthor(username, pageable).map(this::toDto);
+    }
+
+    @Transactional(readOnly = true)
     public ComplaintDto getComplaint(Long id) {
         return toDto(repository
                 .findById(id)

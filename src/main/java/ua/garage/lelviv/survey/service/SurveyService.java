@@ -109,8 +109,16 @@ public class SurveyService {
     @Transactional(readOnly = true)
     public Page<SurveyResponseDto> getSurveys(int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("endTime").descending());
-        Page<Survey> surveyPage = surveyRepository.findAll(pageable);
+        return mapSurveyPage(surveyRepository.findAll(pageable), pageable);
+    }
 
+    @Transactional(readOnly = true)
+    public Page<SurveyResponseDto> getUserSurveys(Long userId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("endTime").descending());
+        return mapSurveyPage(surveyRepository.findVotedByUserId(userId, pageable), pageable);
+    }
+
+    private Page<SurveyResponseDto> mapSurveyPage(Page<Survey> surveyPage, Pageable pageable) {
         if (surveyPage.isEmpty()) {
             return Page.empty(pageable);
         }

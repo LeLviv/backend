@@ -41,6 +41,14 @@ public class ComplaintsController {
         return ResponseEntity.ok(complainsPage);
     }
 
+    @GetMapping("/my")
+    public ResponseEntity<Page<ComplaintDto>> getMyComplaints(
+            @Min(0) @RequestParam(defaultValue = "0") int page,
+            @Min(1) @Max(100) @RequestParam(defaultValue = "20") int size,
+            Principal principal) {
+        return ResponseEntity.ok(service.getUserComplaints(principal.getName(), page, size));
+    }
+
     @PreAuthorize("hasAuthority('ADMIN')")
     @GetMapping("/{id}")
     public ResponseEntity<ComplaintDto> getComplaint(@PathVariable Long id) {

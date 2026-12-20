@@ -46,6 +46,14 @@ public class SurveyController {
         return ResponseEntity.status(HttpStatus.CREATED).body((new IdResponse(newId)));
     }
 
+    @GetMapping("/my")
+    public ResponseEntity<Page<SurveyResponseDto>> getMySurveys(
+            @Min(0) @RequestParam(defaultValue = "0") int page,
+            @Min(1) @Max(100) @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(service.getUserSurveys(currentUser.getId(), page, size));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<SurveyResponseDto> getSurvey(@PathVariable Long id) {
         return ResponseEntity.ok(service.getSurvey(id));
