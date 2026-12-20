@@ -82,8 +82,8 @@ public class LeocardPaymentEventListener {
         if (topup.getLeocardId() != null) {
             leocardRepository
                     .findByIdForUpdate(topup.getLeocardId())
-                    .ifPresent(card -> card.setBalanceKopiyok(
-                            Math.max(0L, card.getBalanceKopiyok() - topup.getAmountKopiyok())));
+                    .ifPresent(card ->
+                            card.setBalanceKopiyok(Math.max(0L, card.getBalanceKopiyok() - topup.getAmountKopiyok())));
         }
 
         log.info("Reversed LeoCard topup {}", topup.getId());

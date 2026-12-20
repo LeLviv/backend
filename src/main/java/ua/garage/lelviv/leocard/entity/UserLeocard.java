@@ -16,9 +16,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 @Table(
         name = "user_leocards",
         uniqueConstraints =
-        @UniqueConstraint(
-                name = "uq_user_leocards_user_number",
-                columnNames = {"user_id", "card_number"}))
+                @UniqueConstraint(
+                        name = "uq_user_leocards_user_number",
+                        columnNames = {"user_id", "card_number"}))
 public class UserLeocard {
 
     @Id
