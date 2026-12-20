@@ -11,9 +11,11 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import ua.garage.lelviv.events.entities.EmbeddingRegenerateResponse;
 import ua.garage.lelviv.events.entities.EventResponse;
 import ua.garage.lelviv.events.services.EventEmbeddingService;
 import ua.garage.lelviv.events.services.EventService;
@@ -38,5 +40,12 @@ public class EventEmbeddingAdminController {
             @RequestParam(defaultValue = "10") @Min(1) @Max(100) int limit) {
         float[] targetVector = eventEmbeddingService.computeEmbedding(query);
         return eventService.searchSimilarEvents(targetVector, from, to, freeOnly, upcomingOnly, limit);
+    }
+
+    @PostMapping("/regenerate")
+    public EmbeddingRegenerateResponse regenerateAllEmbeddings(
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int batchSize,
+            @RequestParam(defaultValue = "500") @Min(0) @Max(10000) long delayMs) {
+        return eventService.regenerateAllEmbeddings(batchSize, delayMs);
     }
 }

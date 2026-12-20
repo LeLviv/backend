@@ -229,6 +229,50 @@ public class EventService {
         event.setUrl(request.getUrl());
     }
 
+    public EmbeddingRegenerateResponse regenerateAllEmbeddings(int batchSize, long delayMs) {
+        int pageNumber = 0;
+        int total = 0;
+        int updated = 0;
+        int failed = 0;
+
+        Page<Event> page;
+        do {
+            Pageable pageable =
+                    PageRequest.of(pageNumber++, batchSize, Sort.by("id").ascending());
+            page = eventRepository.findAll(pageable);
+            List<Event> events = page.getContent();
+            if (events.isEmpty()) {
+                break;
+            }
+            total += events.size();
+
+            try {
+                List<float[]> embeddings = eventEmbeddingService.computeEmbeddings(events);
+                transactionTemplate.executeWithoutResult(_ -> {
+                    for (int i = 0; i < events.size(); i++) {
+                        persistEmbeddingIfPresent(events.get(i).getId(), embeddings.get(i));
+                    }
+                });
+                updated += events.size();
+            } catch (Exception e) {
+                log.warn("Failed to compute embeddings batch (page={}, size={})", pageNumber - 1, events.size(), e);
+                failed += events.size();
+            }
+
+            if (delayMs > 0 && page.hasNext()) {
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        } while (page.hasNext());
+
+        log.info("Regenerated event embeddings: total={}, updated={}, failed={}", total, updated, failed);
+        return new EmbeddingRegenerateResponse(total, updated, failed);
+    }
+
     private float[] computeEmbeddingSafely(Event event) {
         try {
             return eventEmbeddingService.computeEmbedding(event);

@@ -18,6 +18,14 @@ public class EventEmbeddingService {
         return embeddingModel.embed(prompt);
     }
 
+    public List<float[]> computeEmbeddings(List<Event> events) {
+        if (events.isEmpty()) {
+            return List.of();
+        }
+        List<String> prompts = events.stream().map(this::buildEmbeddingPrompt).toList();
+        return embeddingModel.embed(prompts);
+    }
+
     public float[] computeEmbedding(String text) {
         return embeddingModel.embed(text);
     }
