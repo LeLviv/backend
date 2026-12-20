@@ -18,20 +18,31 @@ public class FallbackAiClient implements AiClient {
     private final CircuitBreaker circuitBreaker;
 
     @Override
-    public ChatResponse ask(String query) {
+    public ChatResponse ask(String userPrompt) {
+        return ask(null, userPrompt);
+    }
+
+    @Override
+    public ChatResponse ask(String systemPrompt, String userPrompt) {
         try {
-            return circuitBreaker.executeSupplier(() -> primary.ask(query));
+            return circuitBreaker.executeSupplier(
+                    () -> systemPrompt == null ? primary.ask(userPrompt) : primary.ask(systemPrompt, userPrompt));
         } catch (CallNotPermittedException ex) {
             log.warn("Primary AI circuit breaker is open, falling back to Gemini");
-            return fallback.ask(query);
+            return systemPrompt == null ? fallback.ask(userPrompt) : fallback.ask(systemPrompt, userPrompt);
         } catch (RuntimeException ex) {
             log.warn("Primary AI client failed ({}), falling back to Gemini", ex.getMessage());
-            return fallback.ask(query);
+            return systemPrompt == null ? fallback.ask(userPrompt) : fallback.ask(systemPrompt, userPrompt);
         }
     }
 
     @Override
-    public void askStream(String query, Consumer<String> onChunk) {
+    public void askStream(String userPrompt, Consumer<String> onChunk) {
+        askStream(null, userPrompt, onChunk);
+    }
+
+    @Override
+    public void askStream(String systemPrompt, String userPrompt, Consumer<String> onChunk) {
         AtomicBoolean emitted = new AtomicBoolean(false);
         Consumer<String> trackingConsumer = chunk -> {
             emitted.set(true);
@@ -39,10 +50,16 @@ public class FallbackAiClient implements AiClient {
         };
 
         try {
-            circuitBreaker.executeRunnable(() -> primary.askStream(query, trackingConsumer));
+            circuitBreaker.executeRunnable(() -> {
+                if (systemPrompt == null) {
+                    primary.askStream(userPrompt, trackingConsumer);
+                } else {
+                    primary.askStream(systemPrompt, userPrompt, trackingConsumer);
+                }
+            });
         } catch (CallNotPermittedException ex) {
             log.warn("Primary AI circuit breaker is open, falling back to Gemini stream");
-            fallback.askStream(query, onChunk);
+            callFallbackStream(systemPrompt, userPrompt, onChunk);
         } catch (UncheckedIOException ex) {
             throw ex;
         } catch (RuntimeException ex) {
@@ -51,7 +68,15 @@ public class FallbackAiClient implements AiClient {
                 throw ex;
             }
             log.warn("Primary AI stream failed before emitting chunks ({}), falling back to Gemini", ex.getMessage());
-            fallback.askStream(query, onChunk);
+            callFallbackStream(systemPrompt, userPrompt, onChunk);
+        }
+    }
+
+    private void callFallbackStream(String systemPrompt, String userPrompt, Consumer<String> onChunk) {
+        if (systemPrompt == null) {
+            fallback.askStream(userPrompt, onChunk);
+        } else {
+            fallback.askStream(systemPrompt, userPrompt, onChunk);
         }
     }
 }
