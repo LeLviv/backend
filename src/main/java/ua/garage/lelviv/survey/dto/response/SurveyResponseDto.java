@@ -14,5 +14,6 @@ public class SurveyResponseDto {
     private Instant startTime;
     private Instant endTime;
     private String surveyStatus;
+    private Long userChoice;
     private List<SurveyOptionDto> options;
 }

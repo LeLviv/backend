@@ -10,6 +10,8 @@ import ua.garage.lelviv.survey.projection.VoteCountProjection;
 public interface VoteRepository extends JpaRepository<Vote, Long> {
     boolean existsBySurveyIdAndUserId(Long surveyId, Long userId);
 
+    List<Vote> findByUserIdAndSurveyIdIn(Long userId, List<Long> surveyIds);
+
     Long countBySurveyIdAndOptionId(Long surveyId, Long optionId);
 
     @Query("SELECT v.surveyId AS surveyId, v.optionId AS optionId, COUNT(v.id) AS voteCount "
