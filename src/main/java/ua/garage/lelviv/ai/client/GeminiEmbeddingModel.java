@@ -4,6 +4,8 @@ import com.google.genai.Client;
 import com.google.genai.types.ContentEmbedding;
 import com.google.genai.types.EmbedContentConfig;
 import com.google.genai.types.EmbedContentResponse;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +24,7 @@ public class GeminiEmbeddingModel implements EmbeddingModel {
 
     private final Client client;
     private final GeminiEmbeddingProperties properties;
+    private final CircuitBreaker circuitBreaker;
 
     @Override
     public EmbeddingResponse call(EmbeddingRequest request) {
@@ -30,6 +33,15 @@ public class GeminiEmbeddingModel implements EmbeddingModel {
             return new EmbeddingResponse(List.of());
         }
 
+        try {
+            return circuitBreaker.executeSupplier(() -> fetchEmbeddings(instructions));
+        } catch (CallNotPermittedException ex) {
+            log.warn("Gemini embedding circuit breaker is open, rejecting request");
+            throw new AiServiceUnavailableException();
+        }
+    }
+
+    private EmbeddingResponse fetchEmbeddings(List<String> instructions) {
         try {
             EmbedContentConfig config = EmbedContentConfig.builder()
                     .outputDimensionality(properties.dimensions())
