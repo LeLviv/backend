@@ -2,7 +2,9 @@ package ua.garage.lelviv.events.services;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -150,7 +152,8 @@ public class EventService {
                 }
                 Event saved = eventRepository.save(event);
                 if (embedding != null && embedding.length > 0) {
-                    eventRepository.updateEmbedding(saved.getId(), toVectorLiteral(embedding));
+                    eventRepository.updateEmbedding(
+                            saved.getId(), toVectorLiteral(embedding), eventEmbeddingService.getActiveModel());
                 } else {
                     eventRepository.clearEmbedding(saved.getId());
                 }
@@ -230,56 +233,106 @@ public class EventService {
     }
 
     @Transactional(readOnly = true)
-    public EmbeddingStatusResponse getEmbeddingStatus(String provider, String model) {
+    public EmbeddingStatusResponse getEmbeddingStatus() {
         long totalEvents = eventRepository.count();
         long withEmbedding = eventRepository.countEventsWithEmbedding();
         long withoutEmbedding = Math.max(0L, totalEvents - withEmbedding);
+        Map<String, Long> byModel = new LinkedHashMap<>();
+        for (Object[] row : eventRepository.countEmbeddingsByModel()) {
+            String model = (String) row[0];
+            long count = ((Number) row[1]).longValue();
+            byModel.put(model, count);
+        }
         return new EmbeddingStatusResponse(
-                provider, model, eventEmbeddingService.getDimensions(), totalEvents, withEmbedding, withoutEmbedding);
+                eventEmbeddingService.getActiveProvider(),
+                eventEmbeddingService.getActiveModel(),
+                eventEmbeddingService.getDimensions(),
+                totalEvents,
+                withEmbedding,
+                withoutEmbedding,
+                byModel);
     }
 
-    public EmbeddingRegenerateResponse regenerateAllEmbeddings(int batchSize, long delayMs) {
-        int pageNumber = 0;
+    public EmbeddingRegenerateResponse regenerateAllEmbeddings(int batchSize, long delayMs, boolean onlyOutdated) {
+        String activeModel = eventEmbeddingService.getActiveModel();
         int total = 0;
         int updated = 0;
         int failed = 0;
 
-        Page<Event> page;
-        do {
-            Pageable pageable =
-                    PageRequest.of(pageNumber++, batchSize, Sort.by("id").ascending());
-            page = eventRepository.findAll(pageable);
-            List<Event> events = page.getContent();
-            if (events.isEmpty()) {
-                break;
-            }
-            total += events.size();
-
-            try {
-                List<float[]> embeddings = eventEmbeddingService.computeEmbeddings(events);
-                transactionTemplate.executeWithoutResult(_ -> {
-                    for (int i = 0; i < events.size(); i++) {
-                        persistEmbeddingIfPresent(events.get(i).getId(), embeddings.get(i));
-                    }
-                });
-                updated += events.size();
-            } catch (Exception e) {
-                log.warn("Failed to compute embeddings batch (page={}, size={})", pageNumber - 1, events.size(), e);
-                failed += events.size();
-            }
-
-            if (delayMs > 0 && page.hasNext()) {
-                try {
-                    Thread.sleep(delayMs);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
+        if (onlyOutdated) {
+            List<Long> ids = eventRepository.findEventIdsNeedingEmbedding(activeModel);
+            for (int start = 0; start < ids.size(); start += batchSize) {
+                List<Long> chunkIds = ids.subList(start, Math.min(start + batchSize, ids.size()));
+                List<Event> events = eventRepository.findAllById(chunkIds);
+                if (events.isEmpty()) {
+                    continue;
+                }
+                total += events.size();
+                if (regenerateBatch(events, activeModel, start / batchSize)) {
+                    updated += events.size();
+                } else {
+                    failed += events.size();
+                }
+                if (delayMs > 0 && start + batchSize < ids.size() && !sleepSafely(delayMs)) {
                     break;
                 }
             }
-        } while (page.hasNext());
+        } else {
+            int pageNumber = 0;
+            Page<Event> page;
+            do {
+                Pageable pageable =
+                        PageRequest.of(pageNumber++, batchSize, Sort.by("id").ascending());
+                page = eventRepository.findAll(pageable);
+                List<Event> events = page.getContent();
+                if (events.isEmpty()) {
+                    break;
+                }
+                total += events.size();
+                if (regenerateBatch(events, activeModel, pageNumber - 1)) {
+                    updated += events.size();
+                } else {
+                    failed += events.size();
+                }
+                if (delayMs > 0 && page.hasNext() && !sleepSafely(delayMs)) {
+                    break;
+                }
+            } while (page.hasNext());
+        }
 
-        log.info("Regenerated event embeddings: total={}, updated={}, failed={}", total, updated, failed);
+        log.info(
+                "Regenerated event embeddings (onlyOutdated={}, model={}): total={}, updated={}, failed={}",
+                onlyOutdated,
+                activeModel,
+                total,
+                updated,
+                failed);
         return new EmbeddingRegenerateResponse(total, updated, failed);
+    }
+
+    private boolean regenerateBatch(List<Event> events, String activeModel, int batchIndex) {
+        try {
+            List<float[]> embeddings = eventEmbeddingService.computeEmbeddings(events);
+            transactionTemplate.executeWithoutResult(_ -> {
+                for (int i = 0; i < events.size(); i++) {
+                    persistEmbeddingIfPresent(events.get(i).getId(), embeddings.get(i), activeModel);
+                }
+            });
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to compute embeddings batch (batch={}, size={})", batchIndex, events.size(), e);
+            return false;
+        }
+    }
+
+    private boolean sleepSafely(long delayMs) {
+        try {
+            Thread.sleep(delayMs);
+            return true;
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     private float[] computeEmbeddingSafely(Event event) {
@@ -292,8 +345,12 @@ public class EventService {
     }
 
     private void persistEmbeddingIfPresent(Long eventId, float[] embedding) {
+        persistEmbeddingIfPresent(eventId, embedding, eventEmbeddingService.getActiveModel());
+    }
+
+    private void persistEmbeddingIfPresent(Long eventId, float[] embedding, String model) {
         if (embedding != null && embedding.length > 0) {
-            eventRepository.updateEmbedding(eventId, toVectorLiteral(embedding));
+            eventRepository.updateEmbedding(eventId, toVectorLiteral(embedding), model);
         }
     }
 

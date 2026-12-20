@@ -32,13 +32,28 @@ public interface EventRepository extends JpaRepository<Event, Long>, JpaSpecific
             @Param("limit") int limit);
 
     @Modifying
-    @Query(value = "UPDATE events SET embedding = CAST(:embedding AS vector) WHERE id = :id", nativeQuery = true)
-    void updateEmbedding(@Param("id") Long id, @Param("embedding") String embedding);
+    @Query(
+            value = "UPDATE events SET embedding = CAST(:embedding AS vector), embedding_model = :model WHERE id = :id",
+            nativeQuery = true)
+    void updateEmbedding(@Param("id") Long id, @Param("embedding") String embedding, @Param("model") String model);
 
     @Modifying
-    @Query(value = "UPDATE events SET embedding = NULL WHERE id = :id", nativeQuery = true)
+    @Query(value = "UPDATE events SET embedding = NULL, embedding_model = NULL WHERE id = :id", nativeQuery = true)
     void clearEmbedding(@Param("id") Long id);
 
     @Query(value = "SELECT COUNT(*) FROM events WHERE embedding IS NOT NULL", nativeQuery = true)
     long countEventsWithEmbedding();
+
+    @Query(
+            value = "SELECT COALESCE(embedding_model, 'unknown') AS model, COUNT(*) AS cnt "
+                    + "FROM events WHERE embedding IS NOT NULL GROUP BY COALESCE(embedding_model, 'unknown')",
+            nativeQuery = true)
+    List<Object[]> countEmbeddingsByModel();
+
+    @Query(
+            value = "SELECT id FROM events "
+                    + "WHERE embedding IS NULL OR embedding_model IS NULL OR embedding_model <> :model "
+                    + "ORDER BY id ASC",
+            nativeQuery = true)
+    List<Long> findEventIdsNeedingEmbedding(@Param("model") String model);
 }
