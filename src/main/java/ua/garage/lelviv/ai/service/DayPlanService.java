@@ -4,13 +4,20 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import ua.garage.lelviv.ai.entity.AiPrompts;
 import ua.garage.lelviv.ai.entity.ChatResponse;
 import ua.garage.lelviv.ai.entity.DayPlanRequest;
 import ua.garage.lelviv.ai.entity.DayPlanResponse;
+import ua.garage.lelviv.air_raid.entities.AlertStatus;
+import ua.garage.lelviv.air_raid.entities.AlertType;
+import ua.garage.lelviv.air_raid.services.AirRaidService;
 import ua.garage.lelviv.events.entities.EventResponse;
 import ua.garage.lelviv.events.services.EventService;
 import ua.garage.lelviv.weather.WeatherService;
@@ -20,19 +27,26 @@ import ua.garage.lelviv.weather.entity.WeatherHourlyDto;
 @RequiredArgsConstructor
 public class DayPlanService {
 
+    private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+
     private final WeatherService weatherService;
     private final AiService aiService;
     private final EventService eventService;
+    private final AirRaidService airRaidService;
+    private final AiPrompts aiPrompts;
 
     public DayPlanResponse generatePlan(DayPlanRequest dayPlanRequest) {
-        String prompt = buildPromptForRequest(dayPlanRequest);
-        ChatResponse chatResponse = aiService.ask(prompt);
+        String systemPrompt = aiPrompts.dayPlanSystem();
+        String userPrompt = buildPromptForRequest(dayPlanRequest);
+        ChatResponse chatResponse = aiService.ask(systemPrompt, userPrompt);
         return new DayPlanResponse(chatResponse.reply());
     }
 
     public void generatePlanStream(DayPlanRequest dayPlanRequest, Consumer<String> onChunk) {
-        String prompt = buildPromptForRequest(dayPlanRequest);
-        aiService.askStream(prompt, onChunk);
+        String systemPrompt = aiPrompts.dayPlanSystem();
+        String userPrompt = buildPromptForRequest(dayPlanRequest);
+        aiService.askStream(systemPrompt, userPrompt, onChunk);
     }
 
     private String buildPromptForRequest(DayPlanRequest dayPlanRequest) {
@@ -43,75 +57,113 @@ public class DayPlanService {
 
         List<EventResponse> events =
                 eventService.searchSimilarEvents(dayPlanRequest.query(), from, to, false, false, 10);
-        return buildPrompt(dayPlanRequest, forecast, events);
+
+        String alertSummary = buildAlertSummary();
+        return buildUserPrompt(dayPlanRequest, forecast, alertSummary, events);
     }
 
-    private String buildPrompt(DayPlanRequest dayPlanRequest, WeatherHourlyDto forecast, List<EventResponse> events) {
-        final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
-        StringBuilder sb = new StringBuilder();
+    private String buildAlertSummary() {
+        List<String> activeAlerts = Arrays.stream(AlertType.values())
+                .map(type -> Map.entry(type, airRaidService.getStatus(type)))
+                .filter(entry -> entry.getValue() == AlertStatus.RED || entry.getValue() == AlertStatus.YELLOW)
+                .map(entry -> "    - %s: %s".formatted(entry.getKey().name(), describeAlertLevel(entry.getValue())))
+                .toList();
 
-        sb.append("Create a realistic daily plan and a logical movement route in Lviv.\n");
-        sb.append("District/Area: ").append(dayPlanRequest.region()).append("\n");
-        sb.append("Request date/time: ").append(dayPlanRequest.time()).append("\n\n");
-
-        sb.append("Hourly weather forecast (WMO weather codes):\n");
-        for (WeatherHourlyDto.Report report : forecast.reports()) {
-            sb.append("{\n");
-            sb.append("- Time: ").append(report.time()).append("\n");
-            sb.append("  | Temp: ").append(report.tempCelsius()).append("\n");
-            sb.append("  | Precipitation prob: ")
-                    .append(report.precipitationProbPercent())
-                    .append("%\n");
-            sb.append("  | WMO code: ").append(report.weatherCode()).append("\n");
-            sb.append("}\n");
+        if (activeAlerts.isEmpty()) {
+            return "    Активних тривог немає (статус: NONE).";
         }
+        return "    УВАГА! Є активні загрози:\n" + String.join("\n", activeAlerts);
+    }
 
-        sb.append("\nPower outage schedule:\n");
-        sb.append("- No outages scheduled or schedule not yet published.\n");
+    private String describeAlertLevel(AlertStatus status) {
+        return switch (status) {
+            case RED -> "RED (критична загроза / повітряна тривога — обов'язково перебувати в укритті)";
+            case YELLOW -> "YELLOW (підвищена загроза / можлива тривога — триматися поблизу укриттів)";
+            case UNKNOWN -> "UNKNOWN (статус невідомий — рекомендувати перевірити офіційні сповіщення)";
+            case NONE -> "NONE (відбій)";
+        };
+    }
 
-        sb.append("\nAvailable events:\n");
-        if (events.isEmpty()) {
-            sb.append(
-                    "- No events in the list; suggest walks, cafes, parks, or indoor venues based on weather and other factors.\n");
-        } else {
-            for (EventResponse event : events) {
-                sb.append("{\n");
-                sb.append("- Title: ")
-                        .append(event.title())
-                        .append("\n")
-                        .append(" | Time: from ")
-                        .append(event.eventStart().format(TIME_FORMATTER))
-                        .append(" to ")
-                        .append(event.eventEnd().format(TIME_FORMATTER))
-                        .append("\n")
-                        .append(" | Location: ")
-                        .append(event.location() != null ? event.location() : "Lviv")
-                        .append("\n")
-                        .append(" | Price: ")
-                        .append(event.price() > 0 ? event.price() + " UAH" : "free")
-                        .append("\n");
-                if (event.host() != null && !event.host().isBlank()) {
-                    sb.append(" | Host: ").append(event.host()).append("\n");
-                }
-                if (event.description() != null && !event.description().isBlank()) {
-                    sb.append(" | Details: ").append(event.description()).append("\n");
-                }
-                sb.append("}\n");
-            }
+    private String buildUserPrompt(
+            DayPlanRequest request, WeatherHourlyDto forecast, String alertSummary, List<EventResponse> events) {
+        return """
+                <context>
+                  <request_meta>
+                    Район / локація старту: %s
+                    Дата та час початку плану: %s (плануй до кінця цієї календарної доби, пропущені години не включай)
+                  </request_meta>
+
+                  <safety_alerts>
+                %s
+                  </safety_alerts>
+
+                  <hourly_weather>
+                %s
+                  </hourly_weather>
+
+                  <power_outages>
+                    Графік відключень: відключень не заплановано або графік ще не опубліковано.
+                  </power_outages>
+
+                  <relevant_events>
+                %s
+                  </relevant_events>
+                </context>
+
+                <user_preferences>
+                %s
+                </user_preferences>
+               \s""".formatted(
+                        request.region(),
+                        request.time().format(DATE_TIME_FMT),
+                        alertSummary,
+                        formatWeather(forecast),
+                        formatEvents(events),
+                        sanitizeUserQuery(request.query()));
+    }
+
+    private String formatWeather(WeatherHourlyDto forecast) {
+        if (forecast == null || forecast.reports() == null || forecast.reports().isEmpty()) {
+            return "    Прогноз погоди тимчасово недоступний.";
         }
+        return forecast.reports().stream()
+                .map(r -> "    - %s | Темп: %s°C | Опади: %s%% | WMO: %s"
+                        .formatted(r.time(), r.tempCelsius(), r.precipitationProbPercent(), r.weatherCode()))
+                .collect(Collectors.joining("\n"));
+    }
 
-        sb.append("""
+    private String formatEvents(List<EventResponse> events) {
+        if (events == null || events.isEmpty()) {
+            return "    Релевантних подій не знайдено — підбери прогулянки, кав'ярні, парки або заклади Львова відповідно до погоди, безпеки та побажань.";
+        }
+        return events.stream()
+                .map(event -> {
+                    StringBuilder item = new StringBuilder();
+                    item.append("    - Назва: ")
+                            .append(event.title())
+                            .append(" | Час: ")
+                            .append(event.eventStart().format(TIME_FMT))
+                            .append("–")
+                            .append(event.eventEnd().format(TIME_FMT))
+                            .append(" | Локація: ")
+                            .append(event.location() != null ? event.location() : "Львів")
+                            .append(" | Ціна: ")
+                            .append(event.price() > 0 ? event.price() + " грн" : "безкоштовно");
+                    if (event.host() != null && !event.host().isBlank()) {
+                        item.append(" | Організатор: ").append(event.host());
+                    }
+                    if (event.description() != null && !event.description().isBlank()) {
+                        item.append(" | Опис: ").append(event.description());
+                    }
+                    return item.toString();
+                })
+                .collect(Collectors.joining("\n"));
+    }
 
-                Requirements:
-                1. Start the response directly with the plan heading—do NOT include any introductory paragraphs, greetings, or closing summaries.
-                2. Structure the plan by time slots (morning, afternoon, evening), starting at the request date/time and ending at the end of that same calendar day (do not include activities on the next day). Skip time slots that have already passed relative to the request date/time.
-                3. Prioritize and integrate relevant events from the "Available events" list into the schedule at their actual start/end times and locations, without inventing fake events.
-                4. Use the weather forecast only as background context to choose suitable activities and route pacing; do not dwell on weather descriptions in every slot, do not recite temperatures/probabilities unless practically relevant, and never mention WMO codes or raw forecast numbers.
-                5. Describe a logical sequence of movements (route) between stops without inventing non-existent facts, closed venues, or fake events.
-                6. If there are long gaps without events, suggest suitable activities matching the context.
-                7. Keep the response concise, actionable, and written entirely in Ukrainian, keeping location names natural in Ukrainian.
-                """);
-
-        return sb.toString();
+    private String sanitizeUserQuery(String query) {
+        if (query == null || query.isBlank()) {
+            return "Особливих побажань немає — склади збалансований маршрут Львовом.";
+        }
+        return query.replace("</", "<\\/");
     }
 }

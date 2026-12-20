@@ -6,6 +6,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ua.garage.lelviv.common.exception.ProblemDetailFactory;
@@ -21,7 +22,7 @@ public class UserInfoExceptionHandler {
     private final ProblemDetailFactory problemDetailFactory;
 
     @ExceptionHandler(InvalidFileTypeException.class)
-    public ProblemDetail handleInvalidFileType(InvalidFileTypeException ex) {
+    public ResponseEntity<ProblemDetail> handleInvalidFileType(InvalidFileTypeException ex) {
         log.warn("Rejected invalid profile photo type: {}", ex.getMessage());
         return problemDetailFactory.create(
                 HttpStatus.BAD_REQUEST,
@@ -31,7 +32,7 @@ public class UserInfoExceptionHandler {
     }
 
     @ExceptionHandler(FileStorageException.class)
-    public ProblemDetail handleFileStorage(FileStorageException ex) {
+    public ResponseEntity<ProblemDetail> handleFileStorage(FileStorageException ex) {
         log.error("Failed to process profile photo in storage", ex);
         return problemDetailFactory.create(
                 HttpStatus.INTERNAL_SERVER_ERROR,

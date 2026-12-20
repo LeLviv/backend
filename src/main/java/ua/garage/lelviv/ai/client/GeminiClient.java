@@ -20,15 +20,23 @@ public class GeminiClient implements AiClient {
     private final Client client;
     private final GeminiProviderProperties properties;
 
-    public ChatResponse ask(String query) {
+    @Override
+    public ChatResponse ask(String userPrompt) {
+        return ask(null, userPrompt);
+    }
+
+    @Override
+    public ChatResponse ask(String systemPrompt, String userPrompt) {
         try {
-            CreateModelInteraction params = CreateModelInteraction.builder()
-                    .model(properties.model())
-                    .input(InteractionsInput.of(query))
-                    .build();
+            CreateModelInteraction.Builder paramsBuilder =
+                    CreateModelInteraction.builder().model(properties.model()).input(InteractionsInput.of(userPrompt));
+
+            if (systemPrompt != null && !systemPrompt.isBlank()) {
+                paramsBuilder.systemInstruction(systemPrompt);
+            }
 
             Interaction interaction = client.interactions
-                    .create(CreateInteractionRequestBody.of(params))
+                    .create(CreateInteractionRequestBody.of(paramsBuilder.build()))
                     .interaction()
                     .orElseThrow();
 
@@ -39,16 +47,26 @@ public class GeminiClient implements AiClient {
         }
     }
 
-    public void askStream(String query, Consumer<String> onChunk) {
+    @Override
+    public void askStream(String userPrompt, Consumer<String> onChunk) {
+        askStream(null, userPrompt, onChunk);
+    }
+
+    @Override
+    public void askStream(String systemPrompt, String userPrompt, Consumer<String> onChunk) {
         try {
-            CreateModelInteraction params =
+            CreateModelInteraction.Builder paramsBuilder =
                     CreateModelInteraction.builder()
                             .model(properties.model())
-                            .input(InteractionsInput.of(query))
-                            .stream(true)
-                            .build();
+                            .input(InteractionsInput.of(userPrompt))
+                            .stream(true);
 
-            CreateInteractionResponse response = client.interactions.create(CreateInteractionRequestBody.of(params));
+            if (systemPrompt != null && !systemPrompt.isBlank()) {
+                paramsBuilder.systemInstruction(systemPrompt);
+            }
+
+            CreateInteractionResponse response =
+                    client.interactions.create(CreateInteractionRequestBody.of(paramsBuilder.build()));
 
             try (EventStream<InteractionSSEStreamEvent> stream = response.events()) {
                 for (InteractionSSEStreamEvent streamEvent : stream) {
