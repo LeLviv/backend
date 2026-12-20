@@ -229,6 +229,15 @@ public class EventService {
         event.setUrl(request.getUrl());
     }
 
+    @Transactional(readOnly = true)
+    public EmbeddingStatusResponse getEmbeddingStatus(String provider, String model) {
+        long totalEvents = eventRepository.count();
+        long withEmbedding = eventRepository.countEventsWithEmbedding();
+        long withoutEmbedding = Math.max(0L, totalEvents - withEmbedding);
+        return new EmbeddingStatusResponse(
+                provider, model, eventEmbeddingService.getDimensions(), totalEvents, withEmbedding, withoutEmbedding);
+    }
+
     public EmbeddingRegenerateResponse regenerateAllEmbeddings(int batchSize, long delayMs) {
         int pageNumber = 0;
         int total = 0;

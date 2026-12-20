@@ -30,6 +30,10 @@ public class EventEmbeddingService {
         return embeddingModel.embed(text);
     }
 
+    public int getDimensions() {
+        return embeddingModel.dimensions();
+    }
+
     /**
      * Builds a clean, semantic text representation of an event for embedding generation.
      * Edit this method to adjust which event fields and phrasing are sent to the embedding model.

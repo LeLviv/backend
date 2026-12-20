@@ -38,4 +38,7 @@ public interface EventRepository extends JpaRepository<Event, Long>, JpaSpecific
     @Modifying
     @Query(value = "UPDATE events SET embedding = NULL WHERE id = :id", nativeQuery = true)
     void clearEmbedding(@Param("id") Long id);
+
+    @Query(value = "SELECT COUNT(*) FROM events WHERE embedding IS NOT NULL", nativeQuery = true)
+    long countEventsWithEmbedding();
 }
