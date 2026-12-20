@@ -142,13 +142,17 @@ public class DayPlanService {
                     item.append("    - Назва: ")
                             .append(event.title())
                             .append(" | Час: ")
-                            .append(event.eventStart().format(TIME_FMT))
-                            .append("–")
-                            .append(event.eventEnd().format(TIME_FMT))
-                            .append(" | Локація: ")
+                            .append(event.eventStart().format(TIME_FMT));
+                    if (event.eventEnd() != null) {
+                        item.append("–").append(event.eventEnd().format(TIME_FMT));
+                    }
+                    item.append(" | Локація: ")
                             .append(event.location() != null ? event.location() : "Львів")
                             .append(" | Ціна: ")
-                            .append(event.price() > 0 ? event.price() + " грн" : "безкоштовно");
+                            .append(
+                                    event.price() != null && event.price() > 0
+                                            ? event.price() + " грн"
+                                            : "безкоштовно");
                     if (event.host() != null && !event.host().isBlank()) {
                         item.append(" | Організатор: ").append(event.host());
                     }
